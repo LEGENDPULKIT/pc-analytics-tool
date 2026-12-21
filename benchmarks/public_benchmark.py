@@ -5,11 +5,12 @@ from datetime import date
 
 import pyarrow.parquet as pq
 
-from pc_analytics.behavior import analyze, bucket, DETECTORS
+from pc_analytics.behavior import analyze, bucket
 from benchmarks.download_redset import FILES, ROOT
 from pc_analytics.loader import read
 
 OUT = ROOT.parent / "public-results"
+DETECTORS = ("baseline", "aggregate", "trend")
 
 
 def redset(path):
@@ -46,11 +47,11 @@ def score(events, method):
     return history, days
 
 
-def assess(source, instance, events, skipped, truth=None):
+def assess(source, instance, events, skipped, truth=None, *, methods=DETECTORS):
     out = []
     cases = []
     evidence = []
-    for method in DETECTORS:
+    for method in methods:
         profile, days = score(events, method)
         known = [k for k, v in days.items() if v["score"] is not None]
         flagged = {k for k in known if days[k]["flagged"]}
@@ -78,6 +79,11 @@ def assess(source, instance, events, skipped, truth=None):
                 fp=sum(not truth[k] for k in flagged),
                 positives=sum(truth.values()),
             )
+        if method == "adaptive":
+            suppressed = {k for k in known if days[k]["score"] >= 6} - flagged
+            stats["suppressed"] = len(suppressed)
+            if truth is not None:
+                stats["lost_tp"] = sum(truth[k] for k in suppressed)
         out.append(stats)
     if source == "synthetic-full":
         return out, cases, evidence
@@ -127,7 +133,7 @@ def assess(source, instance, events, skipped, truth=None):
                     augmented.extend((batch * int(f))[:extra])
                 endpoints.append((actor, day))
         if endpoints:
-            after, changed = score(augmented, "trend")
+            after, changed = score(augmented, methods[-1])
             assert all(
                 profile[k] == after[k] for k in profile if k != "evaluated_events"
             )
@@ -144,6 +150,14 @@ def assess(source, instance, events, skipped, truth=None):
                         after=changed[k]["score"],
                         old_alert=int(days[k]["flagged"]),
                         new_alert=int(changed[k]["flagged"]),
+                        **(
+                            dict(
+                                fixed_old=int(days[k]["score"] >= 6),
+                                fixed_new=int(changed[k]["score"] >= 6),
+                            )
+                            if methods[-1] == "adaptive"
+                            else {}
+                        ),
                     )
                 )
         del augmented

@@ -1,0 +1,7 @@
+source,trial,pairs,tp,fp,fn,tn,precision_pct,recall_pct,fpr_pct,newly_flagged,lost_alerts,already_flagged
+redset,burst,93,71,11,22,82,86.5854,76.3441,11.828,60,0,11
+redset,growth,52,30,8,22,44,78.9474,57.6923,15.3846,22,0,8
+redset,pooled,145,101,19,44,126,84.1667,69.6552,13.1034,82,0,19
+synthetic-masked,burst,1101,905,20,196,1081,97.8378,82.198,1.8165,885,0,20
+synthetic-masked,growth,474,168,8,306,466,95.4545,35.443,1.6878,160,0,8
+synthetic-masked,pooled,1575,1073,28,502,1547,97.4569,68.127,1.7778,1045,0,28

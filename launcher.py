@@ -10,23 +10,30 @@ from tkinter.scrolledtext import ScrolledText
 import threading
 from queue import Queue, Empty
 import audit
+from pc_analytics.behavior import DEFAULT_DETECTOR, DETECTORS
 from live_demo import HOST, SETTINGS
 
 ROOT = Path(__file__).resolve().parent
+AUTO = "Upload by dimension (create or reuse audit indexes)"
 MODES = {
     "Scan Pinecone (read only)": "scan",
     "Analyze local files": "local",
     "Upload new dataset and audit": "load",
+    AUTO: "load",
 }
 
 
-def launch(verify=False):
+def launch(verify=False, persistence_demo=False, dimension_demo=False):
     root = Tk()
-    root.title("Pinecone analytics")
+    root.title(
+        "Pinecone analytics — Persistent detection"
+        if persistence_demo
+        else "Pinecone analytics"
+    )
     root.geometry("800x695")
     root.minsize(680, 620)
     root.columnconfigure(1, weight=1)
-    root.rowconfigure(16, weight=1)
+    root.rowconfigure(17, weight=1)
     fields = {}
     widgets = {}
 
@@ -69,29 +76,55 @@ def launch(verify=False):
     ttk.Label(root, text="Collection audit", font=("Segoe UI", 16, "bold")).grid(
         row=0, column=0, columnspan=3, padx=12, pady=10, sticky="w"
     )
-    mode = row("Mode", next(iter(MODES)), list(MODES))
-    row("Dataset", pick="file")
-    row("Query log", str(ROOT / "sample/events.jsonl") if verify else "", pick="file")
+    mode = row("Mode", AUTO if dimension_demo else next(iter(MODES)), list(MODES))
+    freight = ROOT / "reviews/evaluator-rehearsal/freight"
+    if dimension_demo:
+        root.title("Pinecone analytics — 8D freight test")
+    row("Dataset", str(freight / "records.csv") if dimension_demo else "", pick="file")
+    sample_log = ROOT / (
+        "sample/persistent.jsonl" if persistence_demo else "sample/events.jsonl"
+    )
+    if persistence_demo:
+        from demo import persistent_log
+
+        persistent_log(sample_log)
+    row(
+        "Query log",
+        str(freight / "events.csv")
+        if dimension_demo
+        else str(sample_log)
+        if verify
+        else "",
+        pick="file",
+    )
+    row("Behavior detector", DEFAULT_DETECTOR, list(DETECTORS))
     row("Column mapping", pick="file")
     row("Report folder", str(ROOT / "reviews"), pick="dir")
-    row("Review date", "2026-03-10" if verify else "")
+    row(
+        "Review date",
+        "2026-06-30" if dimension_demo else "2026-03-10" if verify else "",
+    )
     row("Index host", HOST)
     index = row("Index type", "document", ["document", "vector"])
     row("Vector field", "embedding")
     row("Namespace", "")
-    row("Run prefix", SETTINGS.get("prefix", "") if verify else "")
+    row(
+        "Run prefix",
+        SETTINGS.get("prefix", "") if verify and not dimension_demo else "",
+    )
     row("API key", hidden=True)
     hint = StringVar()
     ttk.Label(root, textvariable=hint, wraplength=650).grid(
-        row=13, column=0, columnspan=3, sticky="w", padx=12, pady=8
+        row=14, column=0, columnspan=3, sticky="w", padx=12, pady=8
     )
 
     def refresh(*args):
         current = MODES[mode.get()]
+        auto = mode.get() == AUTO
         for label, visible in {
             "Dataset": current != "scan",
-            "Index host": current != "local",
-            "Index type": current != "local",
+            "Index host": current != "local" and not auto,
+            "Index type": current != "local" and not auto,
             "API key": current != "local",
             "Namespace": current == "scan",
             "Run prefix": current != "local",
@@ -99,6 +132,11 @@ def launch(verify=False):
         }.items():
             for w in widgets[label]:
                 w.grid() if visible else w.grid_remove()
+        if auto:
+            hint.set(
+                "Creates or reuses pc-audit-dN indexes by vector dimension in the key's project. Fresh namespaces only. Logs stay local."
+            )
+            return
         hint.set(
             {
                 "scan": "Read only. Leave namespace and prefix blank for all namespaces. Query log is optional. Review date is YYYY-MM-DD or blank for today.",
@@ -112,14 +150,23 @@ def launch(verify=False):
     refresh()
     status = StringVar(value="Ready")
     ttk.Label(root, textvariable=status, wraplength=740).grid(
-        row=15, column=0, columnspan=3, padx=12, sticky="w"
+        row=16, column=0, columnspan=3, padx=12, sticky="w"
     )
     preview = ScrolledText(root, height=10, wrap="word")
-    preview.grid(row=16, column=0, columnspan=3, padx=12, pady=8, sticky="nsew")
+    preview.grid(row=17, column=0, columnspan=3, padx=12, pady=8, sticky="nsew")
     queue = Queue()
 
     def worker(config, current, key, out):
-        argv = ["--mode", current, "--out", str(out)]
+        argv = [
+            "--mode",
+            current,
+            "--out",
+            str(out),
+            "--detector",
+            config["Behavior detector"],
+        ]
+        if persistence_demo and config["Query log"] == str(sample_log):
+            argv.extend(["--eval-from", "2026-03-08"])
         old = {
             name: os.environ.get(name) for name in ("PINECONE_HOST", "PINECONE_API_KEY")
         }
@@ -150,7 +197,9 @@ def launch(verify=False):
                     argv.extend(["--namespace", config["Namespace"]])
             else:
                 argv.extend(["--records", config["Dataset"]])
-                if current == "load" and config["Index type"] == "document":
+                if config["Mode"] == AUTO:
+                    argv.append("--auto-index")
+                elif current == "load" and config["Index type"] == "document":
                     mapping = (
                         json.loads(
                             Path(config["Column mapping"]).read_text(
@@ -208,10 +257,38 @@ def launch(verify=False):
         if current != "local" and (
             not key or not key.isascii() or any(x.isspace() for x in key)
         ):
-            return status.set("Enter your Pinecone key in the masked field.")
+            return status.set(
+                "Enter just the Pinecone key. Check for spaces or non-ASCII characters."
+            )
+        if config["Mode"] == AUTO:
+            try:
+                mapping = (
+                    json.loads(
+                        Path(config["Column mapping"]).read_text(encoding="utf-8-sig")
+                    )
+                    if config["Column mapping"]
+                    else {}
+                )
+                dims = sorted(
+                    {
+                        len(r["v"])
+                        for r in audit.read(config["Dataset"], "records", mapping)
+                    }
+                )
+                if not dims:
+                    raise ValueError("Empty dataset")
+            except Exception as exc:
+                return status.set(str(exc))
+            destination = (
+                "dedicated indexes "
+                + ", ".join(f"pc-audit-d{d}" for d in dims)
+                + " in the API key's project (create missing indexes in AWS us-east-1, no deletions)"
+            )
+        else:
+            destination = config["Index host"]
         if current == "load" and not messagebox.askyesno(
             "Upload dataset",
-            f"Upload vectors and metadata from {config['Dataset']} to {config['Index host']}?",
+            f"Upload vectors and metadata from {config['Dataset']} to {destination}?",
         ):
             return
         fields["API key"].set("")
@@ -227,11 +304,15 @@ def launch(verify=False):
         root.after(200, poll)
 
     button = ttk.Button(root, text="Run audit", command=start)
-    button.grid(row=14, column=1, pady=5, sticky="ew")
+    button.grid(row=15, column=1, pady=5, sticky="ew")
     if verify:
         widgets["API key"][1].focus_set()
     root.mainloop()
 
 
 if __name__ == "__main__":
-    launch("--verify-sample" in sys.argv)
+    demo = "--verify-persistent" in sys.argv
+    dimension_demo = "--verify-dimensions" in sys.argv
+    launch(
+        "--verify-sample" in sys.argv or demo or dimension_demo, demo, dimension_demo
+    )

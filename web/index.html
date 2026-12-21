@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PineScope · Pinecone analytics</title>
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/insights.css">
+<script defer src="/assets/insights.js"></script>
+<script defer src="/assets/app.js"></script>
+</head>
+<body>
+<aside id="rail">
+<div class="brand"><svg width="34" height="36" viewBox="0 0 34 36" fill="none" aria-hidden="true"><path fill="#8CF0BA" d="M17 1 32 10 17 19 2 10Z"/><path stroke="#8CF0BA" stroke-width="3.4" stroke-linejoin="round" d="m2 17 15 9 15-9M2 24l15 9 15-9"/></svg>PineScope</div>
+<div class="group">Workspace</div>
+<nav id="nav"></nav>
+<div class="bottom"><div id="source"></div>
+<button id="reset"><i data-i="refresh"></i>Load sample audit</button>
+<div class="foot"><i data-i="shield"></i>Local session</div></div>
+</aside>
+<main>
+<header><div class="crumb"><button id="menu" aria-label="Toggle menu"><i data-i="menu"></i></button><span>Pinecone</span><i data-i="right"></i><strong id="current">Overview</strong></div>
+<div class="actions"><button id="export" disabled><i data-i="down"></i>Export</button><button class="primary" id="new"><i data-i="plus"></i>New audit</button></div></header>
+<section id="view" aria-live="polite"><h1>Loading sample audit…</h1></section>
+</main>
+<dialog id="modal"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close"><i data-i="x"></i></button></div><div id="content"></div></dialog>
+<template id="setup">
+<form id="auditForm">
+<label>Audit source<select name="mode"><option value="local">Local files</option><option value="scan">Pinecone · Read-only scan</option><option value="load">Pinecone · Upload by dimension</option><option value="sample">Sample audit</option></select></label>
+<div class="row" data-modes="local load"><label>Dataset<input type="file" name="records" required></label></div>
+<div data-modes="scan">
+<label>Index host<input name="host" required placeholder="your-index.svc.region.pinecone.io"></label>
+<div class="row"><label>Index type<select name="index-type"><option>document</option><option>vector</option></select></label>
+<label>Vector field<input name="vector-field" value="embedding"></label></div>
+<div class="row"><label>Namespace<input name="namespace" placeholder="All namespaces"></label><label>Run prefix<input name="prefix" placeholder="Optional"></label></div>
+</div>
+<label data-modes="load scan">Pinecone API key<input name="key" type="password" autocomplete="off" required></label>
+<div data-modes="local load scan">
+<div class="row"><label>Query log (optional)<input type="file" name="log"></label><label>Column mapping (optional)<input type="file" name="map" accept=".json"></label></div>
+<p class="hint">CSV, TSV, JSON, JSONL, NDJSON or Parquet. Use JSON for mappings. Maximum combined upload 100 MB.</p>
+<div class="row"><label>Review date<input type="date" name="as-of"></label><label>Evaluate from<input type="date" name="eval-from"></label></div>
+</div>
+<div class="row"><label>Behavior detector<select name="detector"><option value="persistent">Persistent</option><option value="adaptive">Adaptive</option><option value="trend">Trend</option><option value="aggregate">Aggregate</option><option value="baseline">Baseline</option></select></label><label data-modes="local load scan">UTC offset<input name="utc-offset" type="number" value="0" min="-23.99" max="23.99" step="any"></label></div>
+<p class="hint" data-modes="scan">Reads existing records. Leave namespace and prefix blank to scan the entire index. Logs stay local.</p>
+<label class="confirm" data-modes="load"><input type="checkbox" name="confirm" value="yes" required> I approve uploading vectors and metadata to fresh namespaces in pc-audit-dN indexes, creating missing indexes in AWS us-east-1. Logs stay local.</label>
+<div role="alert" id="error"></div>
+<button class="primary run" type="submit">Run audit</button>
+</form></template>
+</body></html>

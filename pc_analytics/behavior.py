@@ -2,12 +2,14 @@
 
 from collections import Counter, defaultdict
 from statistics import median
-from datetime import date
-from math import log2
+from datetime import date, timedelta
+from math import log2, sqrt
+from pc_analytics.explain import explain_activity
 
 ALERT = 6
 HIGH = 10
-DETECTORS = ("baseline", "aggregate", "trend")
+DETECTORS = ("baseline", "aggregate", "trend", "adaptive", "persistent")
+DEFAULT_DETECTOR = "persistent"
 
 
 def bucket(items, key):
@@ -46,7 +48,9 @@ def profile(events):
     return p
 
 
-def compare(s, p, label, revised=False):
+def compare(s, p, label, revised=False, factors=None):
+    if factors is None:
+        factors = {}
     score, reasons = 0, []
     numeric = []
     for key in (
@@ -65,10 +69,12 @@ def compare(s, p, label, revised=False):
                 numeric.append((points, key, s[key], m))
                 continue
             points = min(6, z)
+            factors[key] = (s[key], m)
             score += points
             reasons.append(f"{label} {key} {s[key]} vs median {m:g} (+{points:.1f})")
     if numeric:
         points, key, current, m = max(numeric)
+        factors[key] = (current, m)
         score += points
         reasons.append(
             f"{label} strongest {key} {current:.3g} vs median {m:.3g} (+{points:.2f})"
@@ -76,6 +82,7 @@ def compare(s, p, label, revised=False):
     for key, weight in [("hours", 2), ("collections", 3)]:
         new = sorted(set(s[key]) - set(p[key]))
         if new:
+            factors[key] = new
             score += weight
             reasons.append(f"{label} unseen {key} {new[:4]} (+{weight})")
     op = p["operations"]
@@ -84,6 +91,7 @@ def compare(s, p, label, revised=False):
         for k, n in s["operations"].items()
     )
     if distance >= 0.5:
+        factors["operations"] = (s["operations"], op)
         score += 2
         reasons.append(f"{label} operation mix shifted {distance:.0%} (+2)")
     return score, reasons
@@ -126,7 +134,7 @@ def combine(parts, method):
     return round(primary + 0.15 * max(0, collection - primary), 3)
 
 
-def trend_signal(window, own):
+def trend_signal(window, own, signals_out=None):
     if not own or own["active_days"] < 5 or len(window) < 3:
         return 0, ""
     dates = [date.fromisoformat(day) for day, _ in window]
@@ -149,12 +157,115 @@ def trend_signal(window, own):
                     f"3-day {key} growth {window[0][0]} to {window[-1][0]}: "
                     + " → ".join(f"{v:.3g}" for v in values)
                     + f" vs median {m:.3g} (scale {scale:.3g})",
+                    key,
                 )
             )
-    return max(signals, default=(0, ""))
+    return _best_signal(signals, signals_out, "trend")
 
 
-def analyze(events, cutoff, emit, method="trend"):
+def _best_signal(signals, signals_out, kind):
+    if not signals:
+        return 0, ""
+    score, reason, key = max(signals)
+    if signals_out is not None:
+        signals_out[kind] = key
+    return score, reason
+
+
+def persistence_signal(window, own, signals_out=None):
+    """Confirm a sustained level shift on its third consecutive day."""
+    if not own or len(window) != 3:
+        return 0, ""
+    dates = [date.fromisoformat(day) for day, _ in window]
+    if any(b - a != timedelta(days=1) for a, b in zip(dates, dates[1:])):
+        return 0, ""
+    signals = []
+    for key in ("volume", "per_request"):
+        base = own[key]
+        values = [obs[key] for _, obs in window]
+        if base["days"] < 14 or None in values:
+            continue
+        center = base["median"]
+        scale = max(1, 0.25 * center, 1.4826 * base["mad"])
+        # Small integer counts can have zero MAD despite ordinary count noise.
+        if key == "volume":
+            scale = max(scale, sqrt(center))
+        lowest = min(values)
+        deviation = (lowest - center) / scale
+        if deviation < 2 or max(values) > 1.15 * lowest:
+            continue
+        points = round(min(9, ALERT + (deviation - 2) / 2), 3)
+        signals.append(
+            (
+                points,
+                f"Persistent {key} from {dates[0]} to {dates[-1]} "
+                f"({', '.join(format(v, '.3g') for v in values)}) vs "
+                f"median {center:g}, scale {scale:.3g})",
+                key,
+            )
+        )
+    return _best_signal(signals, signals_out, "persistent")
+
+
+def shared_peaks(recent, actors):
+    """End-of-day context only. Never use later days or update frozen profiles."""
+    counts = Counter((e["actor"], e["day"]) for e in recent)
+    peaks = defaultdict(set)
+    prior_ratios = defaultdict(list)
+    for (actor, day), volume in counts.items():
+        own = actors.get(actor)
+        if not own or own["active_days"] < 14:
+            continue
+        previous = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        yesterday = counts.get((actor, previous))
+        typical = own["volume"]["median"]
+        key = actor.split(":", 1)[0], day
+        if yesterday:
+            prior_ratios[key].append(yesterday / typical)
+        if (
+            yesterday
+            and yesterday <= 1.25 * typical
+            and 2 * max(typical, yesterday) <= volume <= 3.5 * typical
+        ):
+            peaks[key].add(actor)
+    return {
+        (actor, day)
+        for (kind, day), group in peaks.items()
+        # A group already running hot yesterday may be in a sustained rise.
+        if len(group) >= 4 and median(prior_ratios[kind, day]) <= 1.25
+        for actor in group
+    }
+
+
+def adaptive_limit(own, obs, parts, shared, trend):
+    if not own or own["active_days"] < 14:
+        return ALERT, ""
+    if any(set(obs[k]) - set(own[k]) for k in ("hours", "collections", "operations")):
+        return ALERT, ""
+    typical = own["volume"]["median"]
+    if (
+        not trend
+        and obs["volume"] <= typical
+        and parts["self"] <= 2
+        and parts.get("peer", 0) >= ALERT
+    ):
+        return 7, "peer mismatch at or below personal median volume"
+    # Shared growth alone could be coordinated. Require independent evidence
+    # that response sizes stayed close to this identity's historical norm.
+    response = own["per_request"]
+    if (
+        shared
+        and response["days"] >= 7
+        and obs["per_request"] is not None
+        and obs["per_request"] <= 1.25 * response["median"]
+        and parts["self"] < ALERT
+        and parts.get("peer", 0) < ALERT
+    ):
+        return 8, "shared daily peak with weak individual evidence"
+    return ALERT, ""
+
+
+def analyze(events, cutoff, emit, method=DEFAULT_DETECTOR, utc_offset=0):
     if method not in DETECTORS:
         raise ValueError("Unknown detector")
     days = sorted(set(x["day"] for x in events))
@@ -163,6 +274,8 @@ def analyze(events, cutoff, emit, method="trend"):
     recent = [x for x in events if not split or x["day"] >= split]
     actors = {k: profile(v) for k, v in bucket(history, "actor").items()}
     collections = {k: profile(v) for k, v in bucket(history, "c").items()}
+    adaptive = method in ("adaptive", "persistent")
+    peaks = shared_peaks(recent, actors) if adaptive else set()
     rank = []
     for a, items in bucket(events, "actor").items():
         own = actors.get(a)
@@ -179,52 +292,79 @@ def analyze(events, cutoff, emit, method="trend"):
         ):
             obs = summary(batch)
             parts, reasons = {}, []
+            factors, signals = {}, {}
             for label, p in [("self", own), ("peer", peer)]:
                 if p:
-                    value, why = compare(obs, p, label, method != "baseline")
+                    factors[label] = {}
+                    value, why = compare(
+                        obs, p, label, method != "baseline", factors[label]
+                    )
                     parts[label] = round(value, 3)
                     reasons.extend(why)
             contextual = []
             for c, subset in bucket(batch, "c").items():
                 if c in collections:
                     # Compare this actor's activity against historical whole-collection days.
+                    details = {}
                     value, why = compare(
                         summary(subset),
                         collections[c],
                         f"collection {c}",
                         method != "baseline",
+                        details,
                     )
-                    contextual.append((round(value, 3), why))
+                    contextual.append((round(value, 3), why, c, details))
             if contextual:
-                parts["collection"], why = max(contextual)
+                parts["collection"], why, name, details = max(contextual)
+                factors["collection " + name] = details
                 reasons.extend(why)
             daily = score = combine(parts, method)
             window = (window + [(day, obs)])[-3:]
-            trend, why = trend_signal(window, own) if method == "trend" else (0, "")
+            trend, why = (
+                trend_signal(window, own, signals)
+                if method == "trend" or adaptive
+                else (0, "")
+            )
             if trend:
                 score = max(score, trend)
                 reasons.insert(0, why + f" (trend {trend})")
-            rule = "mean" if method == "baseline" else "weighted daily"
-            explanation = f"{day} {rule} {daily} across {len(parts)} comparisons"
-            if trend:
-                explanation += f", max with trend {trend} = {score}"
             confidence = (
                 0.8 if own and own["active_days"] >= 3 and len(peers) >= 2 else 0.45
             )
-            flagged = score is not None and score >= ALERT
+            limit, context = ALERT, ""
+            if adaptive:
+                limit, context = adaptive_limit(
+                    own, obs, parts, (a, day) in peaks, trend
+                )
+                if context:
+                    reasons.insert(0, f"Threshold {limit} for {context}")
+            persistent = 0
+            if method == "persistent":
+                persistent, why = persistence_signal(window, own, signals)
+                if persistent:
+                    score = max(score, persistent)
+                    reasons.insert(0, why)
+            flagged = score is not None and score >= limit
             result = dict(
                 day=day,
                 score=score,
                 daily_score=daily,
                 trend_score=trend,
+                persistence_score=persistent,
                 detector=method,
                 parts=parts,
                 reasons=reasons,
                 flagged=flagged,
+                threshold=limit,
                 collections=obs["collections"],
             )
             results.append(result)
             if flagged:
+                sentences = explain_activity(
+                    a, batch, own, factors, signals, window, result, context, utc_offset
+                )
+                explanation = " ".join(sentences)
+                result["explanation"] = explanation
                 emit(
                     "usage_behavior",
                     "activity_shift",
@@ -234,16 +374,20 @@ def analyze(events, cutoff, emit, method="trend"):
                         day=day,
                         score=score,
                         components=parts,
+                        scoring_reasons=reasons,
+                        review_steps=sentences,
                         activity=obs,
                         detector=method,
                         daily_score=daily,
                         trend_score=trend,
+                        persistence_score=persistent,
                     ),
-                    dict(alert=ALERT, high=HIGH, peer_count=len(peers)),
+                    dict(alert=limit, high=HIGH, peer_count=len(peers)),
                     "high" if score >= HIGH else "medium",
                     confidence,
-                    [f"log row {x['row']} via {x['via']}" for x in batch[:4]],
-                    explanation + ". " + " | ".join(reasons),
+                    ([f"Daily window {window[0][0]} to {day}"] if signals else [])
+                    + [f"log row {x['row']} via {x['via']}" for x in batch[:4]],
+                    explanation,
                 )
         best = max(
             results,

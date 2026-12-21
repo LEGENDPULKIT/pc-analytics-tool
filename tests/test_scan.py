@@ -4,12 +4,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 import audit
+from demo import persistent_log
 from pc_analytics.loader import read
 from pc_analytics.scan import scan, align_events
 
 
 class ScanTests(unittest.TestCase):
-    def test_sample_scan_replays_stored_subset(self):
+    def setUp(self):
         base = Path(__file__).resolve().parents[1]
         stored = {}
         for row in read(base / "sample/records.jsonl", "records", {}):
@@ -34,9 +35,13 @@ class ScanTests(unittest.TestCase):
                 return {"documents": {k: docs[k] for k in body["ids"]}}
             self.fail("Unexpected endpoint")
 
+        self.server = server
+        self.base = base
+
+    def test_sample_scan_replays_stored_subset(self):
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch("pc_analytics.scan.api", side_effect=server),
+            patch("pc_analytics.scan.api", side_effect=self.server),
         ):
             audit.main(
                 [
@@ -45,7 +50,7 @@ class ScanTests(unittest.TestCase):
                     "--prefix",
                     "saved",
                     "--log",
-                    str(base / "sample/events.jsonl"),
+                    str(self.base / "sample/events.jsonl"),
                     "--as-of",
                     "2026-03-10",
                     "--out",
@@ -60,6 +65,126 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(s["source"]["fetched_records"], 98)
             self.assertEqual(len(issues), 8)
             self.assertFalse(any(f["check"] == "zero_vector" for f in issues))
+            self.assertEqual(s["baselines"]["detector"], "persistent")
+            self.assertEqual(
+                s["source"]["counts"], {"help": 58, "billing": 30, "archive": 10}
+            )
+            shifts = [f for f in issues if f["check"] == "activity_shift"]
+            self.assertEqual(len(shifts), 1)
+            shift = shifts[0]
+            self.assertEqual(shift["source"], "application_log")
+            self.assertEqual(shift["entity_id"], "user:sam")
+            self.assertEqual(shift["observed_value"]["day"], "2026-03-09")
+            self.assertEqual(shift["observed_value"]["score"], 15.1)
+
+    def test_default_scan_adds_only_the_sustained_increase(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("pc_analytics.scan.api", side_effect=self.server),
+        ):
+            log = Path(tmp) / "persistent.jsonl"
+            persistent_log(log)
+            for method in ("persistent", "adaptive"):
+                out = Path(tmp) / method
+                args = [
+                    "--mode",
+                    "scan",
+                    "--prefix",
+                    "saved",
+                    "--log",
+                    str(log),
+                    "--eval-from",
+                    "2026-03-08",
+                    "--as-of",
+                    "2026-03-10",
+                    "--out",
+                    str(out),
+                ]
+                if method == "adaptive":
+                    args.extend(["--detector", method])
+                audit.main(args)
+                score = json.loads((out / "scorecard.json").read_text(encoding="utf8"))
+                self.assertEqual(score["baselines"]["detector"], method)
+                self.assertEqual(score["source"]["fetched_records"], 98)
+                expected = {("user:sam", "2026-03-09")}
+                if method == "persistent":
+                    expected.add(("service:report-worker", "2026-03-10"))
+                flags = {
+                    (a["actor"], d["day"])
+                    for a in score["actor_risk"]
+                    for d in a["days"]
+                    if d["flagged"]
+                }
+                self.assertEqual(flags, expected)
+                worker = next(
+                    a
+                    for a in score["actor_risk"]
+                    if a["actor"] == "service:report-worker"
+                )
+                last = worker["days"][-1]
+                self.assertLess(last["daily_score"], last["threshold"])
+                self.assertEqual(last["trend_score"], 0)
+                self.assertEqual(
+                    last["persistence_score"], 6.5 if method == "persistent" else 0
+                )
+
+    def test_scan_trend_with_stable_peers(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("pc_analytics.scan.api", side_effect=self.server),
+        ):
+            log = Path(tmp) / "events.jsonl"
+            with log.open("w", encoding="utf8") as stream:
+                for day in range(1, 11):
+                    for user in ("rising", "steady", "control"):
+                        extra = 2 * max(0, day - 7) if user == "rising" else 0
+                        for minute in range(8 + extra):
+                            event = dict(
+                                timestamp=f"2026-03-{day:02}T09:{minute:02}:00Z",
+                                actor="search-api",
+                                actor_type="service",
+                                end_user=user,
+                                operation="query",
+                                collection="saved-help",
+                                records_returned=4,
+                            )
+                            stream.write(json.dumps(event) + "\n")
+
+            for method in ("baseline", "aggregate", "trend", "adaptive", "persistent"):
+                with self.subTest(method=method):
+                    out = Path(tmp) / method
+                    audit.main(
+                        [
+                            "--mode",
+                            "scan",
+                            "--prefix",
+                            "saved",
+                            "--log",
+                            str(log),
+                            "--as-of",
+                            "2026-03-10",
+                            "--detector",
+                            method,
+                            "--out",
+                            str(out),
+                        ]
+                    )
+                    score = json.loads(
+                        (out / "scorecard.json").read_text(encoding="utf8")
+                    )
+                    self.assertEqual(score["collections"]["help"]["events"], 252)
+                    flags = [
+                        (actor["actor"], day["day"], day["trend_score"])
+                        for actor in score["actor_risk"]
+                        for day in actor["days"]
+                        if day["flagged"]
+                    ]
+                    expected = (
+                        [("user:rising", "2026-03-10", 6.5)]
+                        if method in ("trend", "adaptive", "persistent")
+                        else []
+                    )
+                    self.assertEqual(flags, expected)
 
     def test_document_export(self):
         with tempfile.TemporaryDirectory() as tmp:

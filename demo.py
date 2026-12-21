@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from collections import defaultdict
+from datetime import date, timedelta
 import json
 import subprocess
 import sys
@@ -9,6 +10,27 @@ import sys
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "sample"
 OUT = ROOT / "sample-output"
+
+
+def persistent_log(path):
+    """Add a service with two weeks of history and a three-day plateau."""
+    rows = (DATA / "events.jsonl").read_text(encoding="utf8").splitlines()
+    for i, volume in enumerate([16] * 14 + [28, 29, 28]):
+        day = date(2026, 2, 22) + timedelta(days=i)
+        for minute in range(volume):
+            rows.append(
+                json.dumps(
+                    dict(
+                        timestamp=f"{day}T09:{minute:02}:00Z",
+                        actor="report-worker",
+                        actor_type="service",
+                        operation="query",
+                        collection="help",
+                        records_returned=4,
+                    )
+                )
+            )
+    path.write_text("\n".join(rows) + "\n", encoding="utf8")
 
 
 def generate():

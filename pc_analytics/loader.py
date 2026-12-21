@@ -7,11 +7,26 @@ import os
 import re
 import time
 from collections import defaultdict
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, timezone, timedelta
+from functools import partial
 from pathlib import Path
 from urllib.parse import urlencode, quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
+
+_credentials = ContextVar("audit_credentials", default=None)
+
+
+@contextmanager
+def connection(host, key):
+    """Keep web requests isolated from one another and from CLI credentials."""
+    token = _credentials.set((host, key))
+    try:
+        yield
+    finally:
+        _credentials.reset(token)
 
 
 def rows(path):
@@ -241,6 +256,7 @@ def read(path, kind, mapping, offset=0):
                     .lower(),
                     n=n,
                     day=dt.date().isoformat(),
+                    timestamp=dt.isoformat(),
                     hour=dt.hour,
                     row=i,
                 )
@@ -253,15 +269,26 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def api(path, body=None, version="2026-07"):
-    host = os.environ["PINECONE_HOST"].removeprefix("https://").rstrip("/")
+def api(path, body=None, version="2026-07", *, host=None):
+    current = _credentials.get()
+    host = (
+        (host or (current[0] if current else os.environ["PINECONE_HOST"]))
+        .removeprefix("https://")
+        .rstrip("/")
+    )
     if not re.fullmatch(r"[a-zA-Z0-9.-]+\.svc\.[a-zA-Z0-9.-]+\.pinecone\.io", host):
         raise ValueError("Use the index host from the Pinecone console")
+    return request_json(host, path, body, version)
+
+
+def request_json(host, path, body, version):
+    current = _credentials.get()
+    key = current[1] if current else os.environ["PINECONE_API_KEY"]
     request = Request(
         "https://" + host + path,
         data=None if body is None else json.dumps(body, allow_nan=False).encode(),
         headers={
-            "Api-Key": os.environ["PINECONE_API_KEY"],
+            "Api-Key": key,
             "X-Pinecone-Api-Version": version,
             "Content-Type": "application/json",
         },
@@ -270,16 +297,17 @@ def api(path, body=None, version="2026-07"):
         with build_opener(NoRedirect()).open(request, timeout=45) as resp:
             return json.loads(resp.read() or b"{}")
     except HTTPError as e:
-        detail = (
-            e.read(4096)
-            .decode("utf8", "replace")
-            .replace(os.environ["PINECONE_API_KEY"], "[hidden]")
-        )
+        detail = e.read(4096).decode("utf8", "replace").replace(key, "[hidden]")
         stage = path.split("?")[0].split("/")[-1]
         if e.code == 400 and "version" in detail.lower() and version == "2026-07":
-            return api(path, body, "2026-10")
-        if e.code == 400 and "version" in detail.lower() and version == "2026-10":
-            return api(path, body, "2026-01.alpha")
+            return request_json(host, path, body, "2026-10")
+        if (
+            e.code == 400
+            and "version" in detail.lower()
+            and version == "2026-10"
+            and host != "api.pinecone.io"
+        ):
+            return request_json(host, path, body, "2026-01.alpha")
         safe = (
             re.sub(r"[a-zA-Z0-9_-]{22,}", "[hidden]", detail)[:360]
             if e.code == 400
@@ -290,7 +318,7 @@ def api(path, body=None, version="2026-07"):
         ) from None
 
 
-def snapshot(records, mode, prefix, budget, document_dim=None):
+def snapshot(records, mode, prefix, budget, document_dim=None, *, host=None):
     """Never delete data. Insert only in fresh namespaces. Fetch only supplied IDs."""
     groups = defaultdict(list)
     for r in records:
@@ -299,9 +327,20 @@ def snapshot(records, mode, prefix, budget, document_dim=None):
         return records, dict(mode="local", read_units=0)
     if not records or not re.fullmatch("[a-zA-Z0-9_-]{1,40}", prefix):
         raise ValueError("Need records and an alphanumeric run prefix")
-    stats = api("/describe_index_stats", {})
+
+    send_request = partial(api, host=host) if host else api
+    stats = send_request("/describe_index_stats", {})
     names = {c: prefix + "-" + c for c in groups}
     existing = stats.get("namespaces", {})
+    total = validate_upload(
+        records, names, stats.get("dimension") or document_dim, document_dim, budget
+    )
+    if mode == "load":
+        check_names(names, existing)
+    return transfer(groups, mode, prefix, names, document_dim, total, send_request)
+
+
+def validate_upload(records, names, dimension, document_dim, budget):
     total = 0
     for r in records:
         if document_dim and any(
@@ -309,7 +348,6 @@ def snapshot(records, mode, prefix, budget, document_dim=None):
             for k in r["m"]
         ):
             raise ValueError("Invalid or reserved document field name")
-        dimension = stats.get("dimension") or document_dim
         if len(r["v"]) != dimension:
             raise ValueError(f"Expected dimension {dimension}. Check record {r['id']}")
         if len(r["id"].encode()) > 512 or len(names[r["c"]].encode()) > 512:
@@ -329,15 +367,22 @@ def snapshot(records, mode, prefix, budget, document_dim=None):
                 "Pinecone mode requires flat metadata with scalar values or string lists"
             )
         total += 4 * len(r["v"]) + len(json.dumps(r["m"])) + len(r["id"].encode()) + 128
-    if total > budget * 1_000_000:
+    if not math.isfinite(budget) or budget <= 0 or total > budget * 1_000_000:
         raise ValueError(
             "Estimated data exceeds --budget-mb. Check remaining storage and egress."
         )
+    return total
+
+
+def check_names(names, existing):
+    if set(names.values()) & existing.keys() or len(names) + len(existing) > 100:
+        raise ValueError(
+            "Use a fresh prefix and stay within the Starter namespace limit"
+        )
+
+
+def transfer(groups, mode, prefix, names, document_dim, total, api):
     if mode == "load":
-        if set(names.values()) & existing.keys() or len(names) + len(existing) > 100:
-            raise ValueError(
-                "Use a fresh prefix and stay within the Starter namespace limit"
-            )
         print("Loading new namespaces with prefix", prefix, flush=True)
         for c, group in groups.items():
 

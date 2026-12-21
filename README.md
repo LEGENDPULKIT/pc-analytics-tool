@@ -2,7 +2,20 @@
 
 Audit Pinecone collections for duplicate and zero vectors, publicly labelled email addresses, expired records, unused collections and unusual access patterns. Run offline on exports or scan a hosted index with read-only credentials. Behavioral checks use application logs supplied separately.
 
-## Quick start
+## Web dashboard
+
+From the project folder with Python 3.11 or newer, run
+
+```sh
+python -m pip install -r requirements-web.txt
+python dashboard.py
+```
+
+Open [PineScope](http://127.0.0.1:8765/). The sample runs offline. Open **Unusual account activity** and choose **View matching requests** to see the logged actor and day. **Export** downloads the assessment files individually. Export before refreshing or starting another audit. The server uses temporary files and keeps no audit history.
+
+Choose **New audit** for local files or a Pinecone read-only scan. Supply the application query log separately for behavior checks. Upload by dimension requires explicit confirmation and can create indexes and write records. Keep the server on loopback for individual use. Requests including multipart overhead must fit within 100 MB. Parquet needs the optional requirements.
+
+## CLI quick start
 
 Python 3.11+ is enough for the CLI and sample. The desktop launcher uses Tk. Run these commands from a terminal.
 
@@ -36,13 +49,20 @@ The offline demo checks 100 fictional records and 130 log events against ten kno
 
 ## Reproduce the experiments
 
-The default detector is `trend`. Compare against `--detector baseline` and `--detector aggregate`. Scores prioritize human review. They do not establish malicious intent.
+The desktop launcher and CLI default to **persistent**. The launcher’s **Behavior detector** menu and the CLI option `--detector` also offer `adaptive`, `trend`, `aggregate` and `baseline` for comparisons. Scores prioritize human review. They do not establish malicious intent.
+
+For completed daily logs, try `--detector adaptive` to adjust the alert threshold for peer mismatches and shared volume peaks. The scorecard records each day's threshold and reasons. Use separate runs for unrelated tenants because the shared-peak check groups identities by type within each log. See the [adaptive evaluation](docs/results/adaptive/report.md) and reproduce it with `python -m benchmarks.adaptive` after installing the optional dependencies.
+
+Persistent mode adds a three-day check for sustained request volume or response size to adaptive mode. This check requires 14 historical active days with usable measurements. Shorter logs still receive the other applicable checks. The tool reports evidence for review and never blocks requests. See the [walkthrough and evaluation](docs/results/persistence/report.md).
+
+For the live rehearsal, run `python launcher.py --verify-persistent` with the original demo namespaces already present. Verify the host and sample run prefix before starting the read-only scan. This option generates a fictional application log in `sample/persistent.jsonl`, sets the evaluation start to March 8, 2026 for that file and reviews through March 10. Expect Sam's spike and a separate three-day increase for `report-worker`. The ordinary launcher uses your selected log and its normal chronological split.
 
 | Experiment | Command from project root | Results |
 |---|---|---|
 | Original synthetic workloads | `python -m benchmarks.benchmark` | [18 runs](docs/results/behavior-results/report.md) |
 | Paired detector comparison | `python -m benchmarks.compare_detectors` | [16 fresh workloads](docs/results/detector-comparison/report.md) |
 | Real query metadata | Run the paired comparison first, then follow the public study instructions | [Redset analysis](docs/results/public-results/report.md) |
+| Fresh Redset validation | After the synthetic comparison, run `python -m benchmarks.validation` | [Controlled comparison and limitations](docs/results/validation/report.md) |
 
 For Parquet or Redset, install the optional dependency with `python -m pip install -r requirements-optional.txt`. Redset © 2024 Amazon, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The repository includes aggregate results and attribution. The [source data](https://github.com/amazon-science/redset) has no confirmed attack labels.
 
@@ -53,6 +73,21 @@ For Parquet or Redset, install the optional dependency with `python -m pip insta
 | Scan Pinecone (read only) | Host, key, index type, optional namespace, log and mapping | Discovers existing records. No dataset or writes. Use a read-only key where possible. |
 | Analyze local files | Dataset, optional log and mapping | No network, key or index needed. |
 | Upload new dataset and audit | Dataset, index host, type, key and optional log | Explicit confirmation before writing to fresh namespaces. Only use with approved data. |
+| Upload by dimension (create or reuse audit indexes) | Dataset, key, optional log and mapping | Detects vector lengths, confirms the destination names and writes to fresh namespaces in dedicated indexes. |
+
+### When the evaluator brings a different vector dimension
+
+1. Run **Analyze local files** with the new dataset and log. Check the dimension counts in the report. Mixed lengths are called out explicitly. Use local mode if upload is not approved or the project lacks capacity.
+2. For a known compatible host use **Upload new dataset and audit**. Otherwise choose **Upload by dimension**. Verify that the key belongs to the intended project and review the proposed names before confirming. Leave the prefix empty for fresh namespaces.
+3. Inspect `scorecard.json` under `source.routes` for the index, dimension, namespaces and number fetched. For a later read-only scan, use the corresponding host from the Pinecone console and the reported prefix. Scan one index at a time and supply the matching log.
+
+The equivalent CLI command below authorizes index creation and upload. Set `PINECONE_API_KEY` privately. This mode ignores the host setting. It needs permission to list and describe indexes, create missing ones and write and fetch documents.
+
+    python audit.py --mode load --auto-index --records records.jsonl --log events.jsonl --out review
+
+The tool groups nonzero dense vectors by length. It uses only `pc-audit-dN` indexes (for example, `pc-audit-d8`), checks the [dense embedding schema](https://docs.pinecone.io/guides/indexes/create-an-index) and waits for readiness. New indexes use cosine similarity on AWS us-east-1. No padding, truncation, re-embedding or deletion occurs. Zero vectors stay local. For a mixed input, the tool merges fetched records by logical collection and evaluates the log once. Equal dimensions do not establish that embeddings came from the same model.
+
+Automatic routing enforces the [Starter limits](https://docs.pinecone.io/reference/api/database-limits/object-limits) of five indexes per project and 100 namespaces per index, and checks the [dense dimension limit](https://docs.pinecone.io/reference/api/database-limits/operation-limits) of 20,000. Check remaining storage and usage separately. An interrupted operation can leave created indexes or partial uploads. Inspect the project before retrying. See the [8D live verification](docs/results/dimension-validation.md).
 
 **Read-only CLI example.** With PINECONE_HOST and PINECONE_API_KEY already set in your private environment, use the following command. Omit the prefix and log for an inventory-wide scan without behavioral scoring.
 

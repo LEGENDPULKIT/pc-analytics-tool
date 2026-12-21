@@ -7,12 +7,14 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+from textwrap import fill
 from struct import pack
 import uuid
 
-from pc_analytics.behavior import analyze, bucket, DETECTORS
+from pc_analytics.behavior import analyze, bucket, DETECTORS, DEFAULT_DETECTOR
 from pc_analytics.loader import read, snapshot, parse_date
 from pc_analytics.scan import scan, align_events
+from pc_analytics.dimensions import routed_load
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
 CHECKS = ["zero_vector", "duplicate_vector", "public_email", "expired"]
@@ -24,7 +26,15 @@ def metric(n, d, unit="% records"):
     )
 
 
-def run(records, events, asof, cutoff=None, inventory=(), detector="trend"):
+def run(
+    records,
+    events,
+    asof,
+    cutoff=None,
+    inventory=(),
+    detector=DEFAULT_DETECTOR,
+    utc_offset=0,
+):
     findings = []
 
     def emit(
@@ -55,7 +65,7 @@ def run(records, events, asof, cutoff=None, inventory=(), detector="trend"):
             )
         )
 
-    profiles, ranking = analyze(events, cutoff, emit, detector)
+    profiles, ranking = analyze(events, cutoff, emit, detector, utc_offset)
     recs, logs = bucket(records, "c"), bucket(events, "c")
     shifts = Counter()
     scored = Counter()
@@ -205,6 +215,20 @@ def report(folder):
         "N/A means no eligible observations. Risk scores are review priorities, not proof of abuse.",
     ]
     source = s["source"]
+    if source.get("input_dimensions"):
+        lines.append(
+            "Input vectors  "
+            + ", ".join(f"{v} at {d}D" for d, v in source["input_dimensions"].items())
+        )
+        if len(source["input_dimensions"]) > 1:
+            lines.append(
+                "Mixed dimensions. A single dense field cannot store this dataset. Keep embedding spaces separate."
+            )
+    for route in source.get("routes", []):
+        lines.append(
+            f"{route['index']}  |  {route['dimension']}D  |  {route['records']} fetched  |  "
+            + ("new index" if route["created"] else "reused index")
+        )
     if "fetched_records" in source:
         lines.append(
             f"Fetched {source['fetched_records']} records. Reported RU for listing {source.get('reported_list_ru', 0)}, fetch {source.get('reported_fetch_ru', 0)}. See scorecard for coverage."
@@ -218,14 +242,59 @@ def report(folder):
         for k, m in x["metrics"].items():
             val = "N/A" if m["value"] is None else (str(m["value"]) + " " + m["unit"])
             lines.append(f"  {k:20} {val} ({m['count']} of {m['denominator']})")
+    alerts = {}
+    for f in issues:
+        if f["check"] == "activity_shift":
+            alerts.setdefault(f["entity_id"], []).append(f)
+    if alerts:
+        lines.append(
+            f"\nACTIVITY TO REVIEW  /  {len(alerts)} account{'s' if len(alerts) != 1 else ''}  /  highest flagged score per account"
+        )
+        for actor in sorted(
+            alerts, key=lambda k: -max(x["observed_value"]["score"] for x in alerts[k])
+        )[:10]:
+            group = alerts[actor]
+            top = max(group, key=lambda x: x["observed_value"]["score"])
+            lines.append(
+                f"\n  {top['severity'].upper()}  {top['finding_id']}  {actor}  |  {len(group)} flagged day{'s' if len(group) != 1 else ''}"
+            )
+            steps = top["observed_value"].get("review_steps", [top["explanation"]])
+            for i, sentence in enumerate(steps):
+                prefix = (
+                    "  "
+                    if i == 0
+                    else "  Review  "
+                    if i == len(steps) - 1
+                    else "    - "
+                )
+                lines.append(
+                    fill(
+                        sentence,
+                        width=96,
+                        initial_indent=prefix,
+                        subsequent_indent=" " * len(prefix),
+                    )
+                )
+            lines.append("  Evidence  " + ", ".join(top["evidence"][:2]))
+        if len(alerts) > 10:
+            lines.append(
+                f"  See findings.jsonl for the other {len(alerts) - 10} accounts."
+            )
     lines.append("\nACTORS  /  peak deviation points")
     for a in s["actor_risk"][:10]:
         lines.append(
             f"  {a['actor']}  {a['risk'] if a['risk'] is not None else 'N/A'}  "
-            + " | ".join(a["reasons"][:4])
+            + (
+                "Flagged for review"
+                if a["actor"] in alerts
+                else "No score available"
+                if a["risk"] is None
+                else "Below alert threshold"
+            )
         )
-    lines.append("\nREVIEW  /  first example per check")
-    done = set()
+    if any(f["check"] != "activity_shift" for f in issues):
+        lines.append("\nOTHER FINDINGS  /  first example per check")
+    done = {"activity_shift"}
     for f in sorted(
         issues, key=lambda f: ["high", "medium", "low"].index(f["severity"])
     ):
@@ -250,7 +319,12 @@ def main(argv=None):
         "--as-of", type=date.fromisoformat, default=datetime.now(timezone.utc).date()
     )
     p.add_argument("--eval-from", type=date.fromisoformat)
-    p.add_argument("--detector", choices=DETECTORS, default="trend")
+    p.add_argument(
+        "--detector",
+        choices=DETECTORS,
+        default=DEFAULT_DETECTOR,
+        help="Behavior detector (default: %(default)s)",
+    )
     p.add_argument("--utc-offset", type=float, default=0)
     p.add_argument(
         "--mode", choices=["local", "load", "fetch", "scan"], default="local"
@@ -269,7 +343,20 @@ def main(argv=None):
         help="Dimension for a document index with an embedding field",
     )
     p.add_argument("--budget-mb", type=float, default=100)
+    p.add_argument(
+        "--auto-index",
+        action="store_true",
+        help="Load into dedicated pc-audit-dN document indexes, creating missing ones on Starter",
+    )
     args = p.parse_args(argv)
+    if args.auto_index and (
+        args.mode != "load"
+        or args.document_dim is not None
+        or args.index_type != "document"
+    ):
+        p.error(
+            "--auto-index requires --mode load without --document-dim or legacy vector mode"
+        )
     if args.mode == "scan" and args.records:
         p.error("Scan reads existing namespaces directly. Omit --records.")
     if args.mode != "scan" and not args.records:
@@ -300,6 +387,11 @@ def main(argv=None):
     print(
         f"{len(records)} records, dimensions {dict(Counter(len(r['v']) for r in records))}, {len(events)} events"
     )
+    dimensions = dict(sorted(Counter(len(r["v"]) for r in records).items()))
+    if len(dimensions) > 1 and args.mode in ("load", "fetch") and not args.auto_index:
+        raise ValueError(
+            f"Mixed vector dimensions {dimensions}. Use local mode or --mode load --auto-index."
+        )
     quarantined = []
     if args.mode in ("load", "fetch"):
         valid = []
@@ -312,7 +404,11 @@ def main(argv=None):
         records = valid
         if not records:
             p.error("All vectors are zero. Run local mode for the preflight report.")
-    if args.mode != "scan":
+    if args.auto_index:
+        records, source = routed_load(
+            records, args.prefix or "audit-" + uuid.uuid4().hex[:10], args.budget_mb
+        )
+    elif args.mode != "scan":
         records, source = snapshot(
             records,
             args.mode,
@@ -320,6 +416,7 @@ def main(argv=None):
             args.budget_mb,
             args.document_dim,
         )
+    source["input_dimensions"] = dimensions
     findings, score = run(
         records,
         events,
@@ -327,6 +424,7 @@ def main(argv=None):
         str(args.eval_from) if args.eval_from else None,
         source.get("namespaces", {}),
         args.detector,
+        args.utc_offset,
     )
     if args.mode != "local":
         source.update(fetched_records=len(records), local_rejects=len(quarantined))
@@ -377,6 +475,7 @@ def main(argv=None):
     )
     report(folder)
     print("Review", folder / "report.txt")
+    return events
 
 
 if __name__ == "__main__":
