@@ -3,6 +3,7 @@ const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').rep
 const fmt=n=>n==null?'—':n.toLocaleString('en-US')
 const title=x=>esc(x.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase()))
 const paths={
+ Relationships:'M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 7l6 4m0 2-6 4',
  Overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  Findings:'M12 3 2 21h20z M12 10v4m0 3v.2',
  Collections:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
@@ -18,7 +19,7 @@ document.querySelectorAll('i[data-i]').forEach(i=>i.innerHTML=icon(i.dataset.i))
 const levels=['high','medium','low'], colors=['#ed7667','#f2b74d','#809bd5']
 const sources={sample:'Sample data',scan:'Read-only scan',load:'Pinecone upload',local:'Local files'}
 const checks={activity_shift:'Unusual account activity',zero_vector:'Zero vector',duplicate_vector:'Duplicate vector',expired:'Expired record',public_email:'Public email address',no_reads:'No reads observed'}
-const pages=['Overview','Findings','Collections','Actors','Query log','Report']
+const pages=['Overview','Relationships','Findings','Collections','Actors','Query log','Report']
 let data,s,events,findings,actors,page,urls=[]
 const pill=l=>`<span class="pill ${l}">${title(l)}</span>`
 const table=(columns,rows)=>rows.length?`<div class="scroll"><table><thead><tr>${columns.split('|').map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<p class="empty">No matching entries in this audit.</p>'
@@ -41,6 +42,7 @@ function go(name,filter='',day=''){
  const head=`<h1>${name==='Overview'?'Audit overview':name}<span class="tag">${sources[data.mode]}</span></h1><p>Reviewed as of ${esc(s.as_of)} · ${title(s.baselines.detector)} detector · ${events.length?esc(s.log_range.join(' to '))+' (UTC'+(s.utc_offset>=0?'+':'')+esc(s.utc_offset)+')':'No logged activity'}</p>`
  let body=''
  if(name==='Overview')body=overview()
+ else if(name==='Relationships')body=relationshipPanel()
  else if(name==='Report')body=`<br>${card('<pre>'+esc(data.files['report.txt'])+'</pre>')}`
  else if(name==='Collections'){
   body='<br>'+card(table('Collection|Records|Requests|Zero vectors|Duplicates|Expired|Public emails',Object.entries(s.collections).map(([c,v])=>row([esc(c),fmt(v.records),fmt(v.events),...['zero_vector','duplicate_vector','expired','public_email'].map(m=>fmt(v.metrics[m]?.count))]))))
@@ -50,6 +52,7 @@ function go(name,filter='',day=''){
  $('view').innerHTML=head+(name==='Findings'?findingCharts():'')+body
  window.scrollTo(0,0)
  if($('plot'))setupTimeline()
+ if(name==='Relationships')setupRelationships(filter,day)
  if(name==='Query log'&&investigation&&filter===investigation.person.actor){
   const {person,day}=investigation
   const back=document.createElement('button')

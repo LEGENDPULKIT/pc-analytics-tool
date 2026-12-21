@@ -249,6 +249,7 @@ def read(path, kind, mapping, offset=0):
                     c=c,
                     actor=who,
                     via=str(actor),
+                    via_type="service" if service else "principal",
                     group=group,
                     op=mapping.get("operations", {})
                     .get(str(op), str(op))

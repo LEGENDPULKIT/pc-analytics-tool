@@ -15,6 +15,12 @@ Open [PineScope](http://127.0.0.1:8765/). The sample runs offline. Open **Unusua
 
 Choose **New audit** for local files or a Pinecone read-only scan. Supply the application query log separately for behavior checks. Upload by dimension requires explicit confirmation and can create indexes and write records. Keep the server on loopback for individual use. Requests including multipart overhead must fit within 100 MB. Parquet needs the optional requirements.
 
+### Investigate relationships
+
+Open **Relationships** and select **Flagged days only**. In the sample, follow Sam through search-api to the 12 fetches from billing. Select an operation to inspect exact log rows, then choose **Why flagged?** to compare daily scores with the threshold. Users, callers and collections filter the entire log. The graph displays six paths per page.
+
+Paths group requests by actor, caller, operation and collection. Each flagged day stays separate. Other dates are grouped unless you select a date. An alert applies to the account on that day. The graph cannot establish which individual request was malicious. Direct service calls start in the caller column. A missing return count stays unknown.
+
 ## CLI quick start
 
 Python 3.11+ is enough for the CLI and sample. The desktop launcher uses Tk. Run these commands from a terminal.

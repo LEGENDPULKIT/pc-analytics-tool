@@ -33,7 +33,7 @@ function overview(){
  }).join('')
  const controls=`<div class="switch" aria-label="Activity metric" role="group"><button data-metric="requests" aria-pressed="true">Requests</button><button data-metric="returned" aria-pressed="false">Records returned</button></div>`
  const timeline=bar('Activity timeline',controls)+`<div class="plot" id="plot"></div><div id="dayInfo"></div>`
- const queue=bar('Flagged actors',viewLink('Actors','All actors'))+
+ const queue=bar('Flagged actors',viewLink('Relationships','View graph'))+
   (flagged.length?`<div class="queue">${flagged.slice(0,8).map(actorPreview).join('')}</div>`:
    `<p class="empty">${events.length?'No actors reached the alert threshold.':'Include a query log to check account activity.'}</p>`)
  const priority=`<div class="bar"><h2>Priority findings</h2><div class="keys">${severity}</div>${viewLink('Findings','View all')}</div>`
@@ -168,7 +168,7 @@ function reviewActor(a,day){
   <div class="riskBars">${bars}</div></section>
   <div id="diagnosis"></div><details class="scores"><summary>Daily score breakdown</summary>
   ${table('Day|Daily|Trend|Persistence|Risk|Threshold',dates.map(d=>row([esc(d.day),fmt(d.daily_score),fmt(d.trend_score),fmt(d.persistence_score),d.flagged?'<span class="pill high">'+fmt(d.score)+'</span>':fmt(d.score),fmt(d.threshold)])))}</details>
-  <div class="pair footerActions"><button id="allActivity">All requests</button><button id="trace" class="primary">View matching requests</button></div>`)
+  <div class="pair footerActions"><button id="allActivity">All requests</button><button id="graphDay">View graph</button><button id="trace" class="primary">View matching requests</button></div>`)
  $('modal').classList.add('wide')
  const controls=[...document.querySelectorAll('[data-risk]')]
  function select(t){
@@ -190,6 +190,7 @@ function reviewActor(a,day){
    <h2>${t.flagged?'Why this day was flagged':'Daily activity'}</h2>${summary}
    ${f?`<details><summary>Evidence · ${esc(f.finding_id)}</summary><p>${esc(f.evidence.join(', '))}</p><pre>${esc(data.files['findings.jsonl'].split('\n')[f.original])}</pre></details>`:''}`
   $('trace').onclick=()=>trace(a,t.day)
+  $('graphDay').onclick=()=>go('Relationships',a.actor,t.day)
  }
  function trace(person,date){
   investigation={person,day:dates[controls.findIndex(btn=>btn.getAttribute('aria-pressed')==='true')].day}

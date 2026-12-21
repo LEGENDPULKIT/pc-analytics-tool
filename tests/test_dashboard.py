@@ -20,6 +20,7 @@ class DashboardTests(unittest.TestCase):
     def test_demo(self):
         result = self.client.get("/api/sample").json()
         self.assertEqual(len(result["events"]), 439)
+        self.assertEqual(result["events"][0]["via_type"], "service")
         files = result["files"]
         self.assertEqual(set(files), {"report.txt", "findings.jsonl", "scorecard.json"})
         self.assertEqual(len(files["findings.jsonl"].splitlines()), 12)
