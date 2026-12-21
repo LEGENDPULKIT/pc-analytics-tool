@@ -1,0 +1,2 @@
+# Optional. Needed for Parquet inputs and the Redset benchmark.
+pyarrow>=14

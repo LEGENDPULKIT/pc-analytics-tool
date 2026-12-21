@@ -1,0 +1,4 @@
+method,TP,FN,FP,TN,recall,precision,false_positive_rate,f1,episodes,caught
+baseline,82,318,106,3608,20.5,43.62,2.85,27.89,160,75
+aggregate,77,323,19,3695,19.25,80.21,0.51,31.05,160,77
+trend,197,203,70,3644,49.25,73.78,1.88,59.07,160,129

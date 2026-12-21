@@ -1,0 +1,7 @@
+{
+  "records": {"id": "document", "collection": "group"},
+  "vector_columns": ["x", "y"],
+  "events": {"actor": "who.name", "collection": "table", "records_returned": "count"},
+  "operations": {"lookup": "query"},
+  "collections": {"catalogue": "Blue"}
+}

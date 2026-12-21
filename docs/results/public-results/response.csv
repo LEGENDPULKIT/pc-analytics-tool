@@ -1,0 +1,5 @@
+source,trial,endpoints,previously_unflagged,new_alerts
+redset,burst,134,114,76
+redset,growth,74,63,29
+synthetic-masked,burst,1101,1081,885
+synthetic-masked,growth,474,466,160

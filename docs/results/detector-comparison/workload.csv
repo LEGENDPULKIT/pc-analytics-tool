@@ -1,0 +1,13 @@
+workload,method,TP,FN,FP,TN,recall,precision,false_positive_rate,f1,episodes,caught
+automation,baseline,15,85,8,913,15.0,65.22,0.87,24.39,40,15
+automation,aggregate,17,83,2,919,17.0,89.47,0.22,28.57,40,17
+automation,trend,42,58,15,906,42.0,73.68,1.63,53.5,40,30
+campus,baseline,21,79,32,904,21.0,39.62,3.42,27.45,40,20
+campus,aggregate,20,80,6,930,20.0,76.92,0.64,31.75,40,20
+campus,trend,53,47,16,920,53.0,76.81,1.71,62.72,40,34
+research,baseline,22,78,28,898,22.0,44.0,3.02,29.33,40,21
+research,aggregate,20,80,6,920,20.0,76.92,0.65,31.75,40,20
+research,trend,50,50,21,905,50.0,70.42,2.27,58.48,40,32
+retail,baseline,24,76,38,893,24.0,38.71,4.08,29.63,40,19
+retail,aggregate,20,80,5,926,20.0,80.0,0.54,32.0,40,20
+retail,trend,52,48,18,913,52.0,74.29,1.93,61.18,40,33

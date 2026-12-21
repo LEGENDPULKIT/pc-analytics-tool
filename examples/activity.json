@@ -1,0 +1,4 @@
+{"queries":[
+  {"who":{"name":"mary"},"ts":1700000000,"method":"lookup","table":"catalogue","count":4},
+  {"who":{"name":"mary"},"ts":1700086400,"method":"lookup","table":"catalogue","count":5}
+]}

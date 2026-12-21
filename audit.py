@@ -1,0 +1,383 @@
+"""Run a Pinecone snapshot audit or repeatable offline rehearsal."""
+
+import argparse
+from collections import Counter
+from datetime import date, datetime, timezone
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+from struct import pack
+import uuid
+
+from pc_analytics.behavior import analyze, bucket, DETECTORS
+from pc_analytics.loader import read, snapshot, parse_date
+from pc_analytics.scan import scan, align_events
+
+EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+CHECKS = ["zero_vector", "duplicate_vector", "public_email", "expired"]
+
+
+def metric(n, d, unit="% records"):
+    return dict(
+        value=round(100 * n / d, 3) if d else None, count=n, denominator=d, unit=unit
+    )
+
+
+def run(records, events, asof, cutoff=None, inventory=(), detector="trend"):
+    findings = []
+
+    def emit(
+        area,
+        check,
+        kind,
+        entity,
+        observed,
+        expected,
+        severity,
+        confidence,
+        evidence,
+        explanation,
+    ):
+        findings.append(
+            dict(
+                finding_id=f"F{len(findings) + 1:06}",
+                area=area,
+                check=check,
+                entity_type=kind,
+                entity_id=entity,
+                observed_value=observed,
+                expected_value=expected,
+                severity=severity,
+                confidence=confidence,
+                evidence=evidence,
+                explanation=explanation,
+            )
+        )
+
+    profiles, ranking = analyze(events, cutoff, emit, detector)
+    recs, logs = bucket(records, "c"), bucket(events, "c")
+    shifts = Counter()
+    scored = Counter()
+    for a in ranking:
+        for d in a["days"]:
+            if d["score"] is not None:
+                scored.update(d["collections"])
+                if d["flagged"]:
+                    shifts.update(d["collections"])
+    output = {}
+    for c in sorted(recs.keys() | logs.keys() | set(inventory)):
+        data = recs[c]
+        counts = Counter()
+        seen = {}
+        eligible = Counter()
+        for r in sorted(data, key=lambda x: x["id"]):
+            rid, v, m = r["id"], r["v"], r["m"]
+
+            def flag(check, obs, exp, level, why, other=None):
+                counts[check] += 1
+                gov = check in ("public_email", "expired")
+                emit(
+                    "governance" if gov else "data_quality",
+                    check,
+                    "record",
+                    json.dumps([c, rid], ensure_ascii=False),
+                    obs,
+                    exp,
+                    level,
+                    0.8 if check == "public_email" else 0.99,
+                    [rid] + ([other] if other else []),
+                    f"{c} / {rid} — {why}",
+                )
+
+            raw = pack(f"<{len(v)}f", *(x or 0 for x in v))
+            if not any(raw):
+                flag(
+                    "zero_vector",
+                    0,
+                    "nonzero",
+                    "high",
+                    "All coordinates are zero. Re-embed the source.",
+                )
+            else:
+                eligible["duplicate_vector"] += 1
+                digest = sha256(raw).digest()
+                if digest in seen:
+                    flag(
+                        "duplicate_vector",
+                        seen[digest],
+                        "unique",
+                        "medium",
+                        f"Same float32 vector as {seen[digest]}. Compare sources before merging.",
+                        seen[digest],
+                    )
+                else:
+                    seen[digest] = rid
+            visibility = m.get("visibility", m.get("access", m.get("public")))
+            if str(visibility).lower() in (
+                "public",
+                "true",
+                "private",
+                "false",
+                "internal",
+                "restricted",
+            ):
+                eligible["public_email"] += 1
+                if str(visibility).lower() in ("public", "true") and EMAIL.search(
+                    json.dumps(m, ensure_ascii=False)
+                ):
+                    flag(
+                        "public_email",
+                        "public label and email pattern",
+                        "no public email",
+                        "high",
+                        "Public label and email-like text in metadata. Verify permissions and redact if needed.",
+                    )
+            expiry = m.get("expires_at", m.get("expiry_date"))
+            if expiry:
+                try:
+                    dt = parse_date(expiry).astimezone(timezone.utc).date()
+                except (ValueError, TypeError, OverflowError, OSError):
+                    continue
+                eligible["expired"] += 1
+                if dt < asof:
+                    flag(
+                        "expired",
+                        dt.isoformat(),
+                        f">= {asof}",
+                        "high",
+                        f"Expiry {dt} precedes {asof}. Reconcile with retention policy.",
+                    )
+        eligible["zero_vector"] = len(data)
+        metrics = {k: metric(counts[k], eligible[k]) for k in CHECKS}
+        metrics["activity_shift"] = metric(
+            shifts[c], scored[c], "% scored actor-days touching collection"
+        )
+        # Only explicit retrieval events establish observed usage.
+        reads = sum(
+            x["op"] in ("query", "search", "fetch", "read", "get", "retrieve")
+            for x in logs[c]
+        )
+        unused = bool(events and data and not reads)
+        metrics["no_reads"] = dict(
+            value=reads if events and data else None,
+            unit="read events",
+            count=reads,
+            denominator=len(logs[c]),
+        )
+        if unused:
+            emit(
+                "usage_behavior",
+                "no_reads",
+                "collection",
+                c,
+                0,
+                ">=1 read",
+                "low",
+                0.55,
+                [data[0]["id"], f"{len(events)} events checked"],
+                f"{c} has no observed retrieval in this log. Verify log coverage before archiving.",
+            )
+        output[c] = dict(records=len(data), events=len(logs[c]), metrics=metrics)
+    days = [x["day"] for x in events]
+    return findings, dict(
+        as_of=str(asof),
+        log_range=[min(days), max(days)] if days else [],
+        missing_return_counts=sum(x["n"] is None for x in events),
+        collections=output,
+        actor_risk=ranking,
+        baselines=profiles,
+    )
+
+
+def report(folder):
+    s = json.loads((folder / "scorecard.json").read_text(encoding="utf8"))
+    issues = [
+        json.loads(line)
+        for line in (folder / "findings.jsonl").read_text(encoding="utf8").splitlines()
+    ]
+    lines = [
+        "PINECONE  /  COLLECTION REVIEW",
+        f"Behavior detector {s['baselines'].get('detector', 'baseline')}",
+        f"Source {s['source']['mode']}    Retention as of {s['as_of']}",
+        f"Log {s['log_range']}    Evaluation from {s['baselines']['eval_from']}    UTC offset {s['utc_offset']}",
+        f"{len(issues)} findings  |  {s['missing_return_counts']} events without return counts",
+        "N/A means no eligible observations. Risk scores are review priorities, not proof of abuse.",
+    ]
+    source = s["source"]
+    if "fetched_records" in source:
+        lines.append(
+            f"Fetched {source['fetched_records']} records. Reported RU for listing {source.get('reported_list_ru', 0)}, fetch {source.get('reported_fetch_ru', 0)}. See scorecard for coverage."
+        )
+    if not s["log_range"]:
+        lines.append("No log events supplied. Usage and behavioral checks unavailable.")
+    elif not s["baselines"]["history_events"]:
+        lines.append("WARNING  No training history. Activity scores unavailable.")
+    for c, x in s["collections"].items():
+        lines.append(f"\n{c}   /   {x['records']} records   /   {x['events']} events")
+        for k, m in x["metrics"].items():
+            val = "N/A" if m["value"] is None else (str(m["value"]) + " " + m["unit"])
+            lines.append(f"  {k:20} {val} ({m['count']} of {m['denominator']})")
+    lines.append("\nACTORS  /  peak deviation points")
+    for a in s["actor_risk"][:10]:
+        lines.append(
+            f"  {a['actor']}  {a['risk'] if a['risk'] is not None else 'N/A'}  "
+            + " | ".join(a["reasons"][:4])
+        )
+    lines.append("\nREVIEW  /  first example per check")
+    done = set()
+    for f in sorted(
+        issues, key=lambda f: ["high", "medium", "low"].index(f["severity"])
+    ):
+        if f["check"] not in done:
+            lines.append(
+                f"  {f['severity'].upper()} {f['finding_id']}  {f['explanation']}"
+            )
+            done.add(f["check"])
+    lines.append(
+        "\nSee findings.jsonl for every finding and scorecard.json for all actors and baselines."
+    )
+    (folder / "report.txt").write_text("\n".join(lines) + "\n", encoding="utf8")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--records")
+    p.add_argument("--log")
+    p.add_argument("--out", default="out")
+    p.add_argument("--map", type=Path)
+    p.add_argument(
+        "--as-of", type=date.fromisoformat, default=datetime.now(timezone.utc).date()
+    )
+    p.add_argument("--eval-from", type=date.fromisoformat)
+    p.add_argument("--detector", choices=DETECTORS, default="trend")
+    p.add_argument("--utc-offset", type=float, default=0)
+    p.add_argument(
+        "--mode", choices=["local", "load", "fetch", "scan"], default="local"
+    )
+    p.add_argument("--index-type", choices=["document", "vector"], default="document")
+    p.add_argument("--vector-field", default="embedding")
+    p.add_argument(
+        "--namespace",
+        action="append",
+        help="Exact namespace to scan. Repeat to select more than one.",
+    )
+    p.add_argument("--prefix")
+    p.add_argument(
+        "--document-dim",
+        type=int,
+        help="Dimension for a document index with an embedding field",
+    )
+    p.add_argument("--budget-mb", type=float, default=100)
+    args = p.parse_args(argv)
+    if args.mode == "scan" and args.records:
+        p.error("Scan reads existing namespaces directly. Omit --records.")
+    if args.mode != "scan" and not args.records:
+        p.error("--records is required except in scan mode")
+    if args.mode != "scan" and args.namespace:
+        p.error("--namespace is for scan only")
+    if args.mode == "fetch" and not args.prefix:
+        p.error("fetch requires --prefix")
+    mapping = json.loads(args.map.read_text(encoding="utf-8-sig")) if args.map else {}
+    records = read(args.records, "records", mapping) if args.records else []
+    events = read(args.log, "events", mapping, args.utc_offset) if args.log else []
+    aliases = mapping.get("collections", {})
+    if args.mode == "scan":
+        records, source = scan(
+            args.index_type,
+            args.vector_field,
+            args.prefix,
+            args.namespace,
+            args.budget_mb,
+            aliases,
+        )
+        align_events(events, source["namespaces"], aliases)
+    else:
+        for event in events:
+            event["c"] = aliases.get(event["c"], event["c"])
+    if not records and args.mode != "scan":
+        p.error("empty data file")
+    print(
+        f"{len(records)} records, dimensions {dict(Counter(len(r['v']) for r in records))}, {len(events)} events"
+    )
+    quarantined = []
+    if args.mode in ("load", "fetch"):
+        valid = []
+        for record in records:
+            values = record["v"]
+            if not any(pack(f"<{len(values)}f", *(x or 0 for x in values))):
+                quarantined.append(record)
+            else:
+                valid.append(record)
+        records = valid
+        if not records:
+            p.error("All vectors are zero. Run local mode for the preflight report.")
+    if args.mode != "scan":
+        records, source = snapshot(
+            records,
+            args.mode,
+            args.prefix or "audit-" + uuid.uuid4().hex[:10],
+            args.budget_mb,
+            args.document_dim,
+        )
+    findings, score = run(
+        records,
+        events,
+        args.as_of,
+        str(args.eval_from) if args.eval_from else None,
+        source.get("namespaces", {}),
+        args.detector,
+    )
+    if args.mode != "local":
+        source.update(fetched_records=len(records), local_rejects=len(quarantined))
+        for r in quarantined:
+            findings.append(
+                dict(
+                    finding_id=f"F{len(findings) + 1:06}",
+                    area="data_quality",
+                    check="zero_vector",
+                    entity_type="record",
+                    entity_id=json.dumps([r["c"], r["id"]]),
+                    observed_value=0,
+                    expected_value="nonzero",
+                    severity="high",
+                    confidence=0.99,
+                    evidence=[r["id"]],
+                    explanation=f"{r['c']} / {r['id']} — Local preflight found a zero vector. Excluded from Pinecone. Re-embed source.",
+                )
+            )
+        for f in findings:
+            f["source"] = (
+                "application_log"
+                if f["area"] == "usage_behavior"
+                else (
+                    "local_preflight"
+                    if f["check"] == "zero_vector" and args.mode != "scan"
+                    else "pinecone_fetch"
+                )
+            )
+        for c, rows in bucket(quarantined, "c").items():
+            entry = score["collections"].setdefault(
+                c, dict(records=0, events=0, metrics={})
+            )
+            entry["metrics"]["zero_vector"] = metric(
+                len(rows),
+                len(rows) + entry["records"],
+                "% input records (local preflight)",
+            )
+    score.update(source=source, utc_offset=args.utc_offset)
+    folder = Path(args.out)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "findings.jsonl").write_text(
+        "".join(json.dumps(f, allow_nan=False) + "\n" for f in findings),
+        encoding="utf8",
+    )
+    (folder / "scorecard.json").write_text(
+        json.dumps(score, indent=2, allow_nan=False), encoding="utf8"
+    )
+    report(folder)
+    print("Review", folder / "report.txt")
+
+
+if __name__ == "__main__":
+    main()

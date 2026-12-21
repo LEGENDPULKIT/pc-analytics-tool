@@ -1,0 +1,10 @@
+source,method,queries,excluded_aborted,actors,databases,eval_events,actor_days,scored,alerts,high,flagged_actors,added_by_trend,tp,fp,positives
+redset,baseline,767734,1460,30,12,301010,468,468,32,0,5,0,,,
+redset,aggregate,767734,1460,30,12,301010,468,468,62,23,8,0,,,
+redset,trend,767734,1460,30,12,301010,468,468,65,23,8,3,,,
+synthetic-full,baseline,168147,0,352,56,59254,4114,4114,188,53,176,0,82,106,400
+synthetic-full,aggregate,168147,0,352,56,59254,4114,4114,96,42,96,0,77,19,400
+synthetic-full,trend,168147,0,352,56,59254,4114,4114,267,42,169,171,197,70,400
+synthetic-masked,baseline,168147,0,352,56,59254,4114,4114,62,2,62,0,50,12,400
+synthetic-masked,aggregate,168147,0,352,56,59254,4114,4114,82,37,82,0,64,18,400
+synthetic-masked,trend,168147,0,352,56,59254,4114,4114,216,37,141,134,147,69,400

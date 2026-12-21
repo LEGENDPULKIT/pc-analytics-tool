@@ -1,0 +1,431 @@
+"""Read exports and optionally round-trip a fresh, isolated Pinecone snapshot."""
+
+import csv
+import json
+import math
+import os
+import re
+import time
+from collections import defaultdict
+from datetime import date, datetime, timezone, timedelta
+from pathlib import Path
+from urllib.parse import urlencode, quote
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.error import HTTPError
+
+
+def rows(path):
+    path = Path(path)
+    if path.is_dir():
+        for file in sorted(path.iterdir()):
+            if file.suffix.lower() in (
+                ".csv",
+                ".tsv",
+                ".jsonl",
+                ".ndjson",
+                ".json",
+                ".parquet",
+            ):
+                yield from rows(file)
+        return
+    if path.suffix.lower() == ".parquet":
+        import pyarrow.parquet as pq
+
+        for batch in pq.ParquetFile(path).iter_batches():
+            yield from batch.to_pylist()
+        return
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        ext = path.suffix.lower()
+        if ext in (".csv", ".tsv"):
+            yield from csv.DictReader(f, delimiter="\t" if ext == ".tsv" else ",")
+        elif ext == ".json":
+            data = json.load(f)
+            if isinstance(data, dict):
+                for key in ("documents", "vectors"):
+                    if isinstance(data.get(key), dict):
+                        for rid, item in data[key].items():
+                            yield {
+                                "id": rid,
+                                "namespace": data.get("namespace", "default"),
+                                **item,
+                            }
+                        return
+                data = next(
+                    (
+                        data[k]
+                        for k in (
+                            "records",
+                            "vectors",
+                            "documents",
+                            "events",
+                            "logs",
+                            "queries",
+                            "data",
+                        )
+                        if isinstance(data.get(k), list)
+                    ),
+                    [data],
+                )
+            yield from data
+        else:
+            for line in f:
+                if line.strip():
+                    yield json.loads(line)
+
+
+def get(row, keys, default=None):
+    for k in keys.split():
+        if row.get(k) is not None and row[k] != "":
+            return row[k]
+    return default
+
+
+def parse_date(x):
+    if isinstance(x, datetime):
+        dt = x
+    elif str(x).isdigit():
+        dt = datetime.fromtimestamp(
+            int(x) / (1000 if len(str(x)) > 10 else 1), timezone.utc
+        )
+    else:
+        dt = datetime.fromisoformat(str(x))
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def mapped(raw, columns):
+    row = dict(raw)
+    for key, source in columns.items():
+        if key != source:
+            row.pop(source, None)
+    for key, source in columns.items():
+        value = raw
+        for part in [source] if source in raw else source.split("."):
+            if not isinstance(value, dict) or part not in value:
+                raise ValueError(
+                    f"Missing mapped column {source}. Available fields: {list(raw)[:20]}"
+                )
+            value = value[part]
+        row[key] = value
+    return row
+
+
+def adapt_value(value):
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {k: adapt_value(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [adapt_value(v) for v in value]
+    return value
+
+
+def read(path, kind, mapping, offset=0):
+    out = []
+    seen = set()
+    for i, raw in enumerate(rows(path), 1):
+        if not isinstance(raw, dict):
+            raise ValueError(f"{kind} row {i} must be a JSON object or tabular row")
+        row = mapped(raw, mapping.get(kind, {}))
+        for key in list(row):
+            canonical = (
+                re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key.strip())
+                .replace(" ", "_")
+                .lower()
+            )
+            if canonical not in row and canonical in {
+                "id",
+                "record_id",
+                "vector_id",
+                "doc_id",
+                "document_id",
+                "values",
+                "embedding",
+                "vector",
+                "metadata",
+                "payload",
+                "collection",
+                "namespace",
+                "collection_name",
+                "index_name",
+                "visibility",
+                "expires_at",
+                "timestamp",
+                "actor",
+                "actor_type",
+                "user_id",
+                "actor_id",
+                "operation",
+                "end_user_id",
+                "records_returned",
+                "result_count",
+            }:
+                row[canonical] = row.pop(key)
+        if kind == "records" and mapping.get("vector_columns"):
+            row["values"] = [row.pop(k) for k in mapping["vector_columns"]]
+        c = str(
+            get(row, "collection namespace collection_name index_name index", "default")
+        )
+        if kind == "records":
+            c = mapping.get("collections", {}).get(c, c)
+            rid = get(row, "id _id record_id vector_id doc_id document_id")
+            v = get(row, "values embedding vector")
+            if rid is None or v is None:
+                raise ValueError(f"Record {i} needs id and vector. Check --map.")
+            rid = str(rid)
+            if (c, rid) in seen:
+                raise ValueError(f"Duplicate ID {rid} in {c}. Resolve before upsert.")
+            seen.add((c, rid))
+            if isinstance(v, str):
+                v = (
+                    json.loads(v)
+                    if v.strip().startswith("[")
+                    else re.split(r"[,;\s]+", v.strip())
+                )
+            if not isinstance(v, (tuple, list)) or not v:
+                raise ValueError(f"Record {i} needs a nonempty dense array")
+            try:
+                v = [float(x) for x in v]
+            except (ValueError, TypeError) as exc:
+                raise ValueError(
+                    f"Record {i} needs numeric vector coordinates"
+                ) from exc
+            if not all(map(math.isfinite, v)):
+                raise ValueError(f"Nonfinite coordinate in record {i}")
+            md = get(row, "metadata payload", {})
+            md = json.loads(md) if isinstance(md, str) else dict(md)
+            for k, x in row.items():
+                if (
+                    k
+                    not in "values vector embedding metadata payload id _id record_id vector_id doc_id document_id collection namespace collection_name index_name index".split()
+                    and x is not None
+                ):
+                    md.setdefault(k, x)
+            out.append(dict(c=c, id=rid, v=v, m=adapt_value(md)))
+        else:
+            ts = get(row, "timestamp time ts datetime created_at")
+            actor = get(row, "actor actor_id principal service_account user user_id")
+            op = get(row, "operation op action method query_type")
+            if ts is None or actor is None or op is None:
+                raise ValueError(
+                    f"Event {i} needs timestamp, actor and operation. Check --map."
+                )
+            dt = parse_date(ts).astimezone(timezone(timedelta(hours=offset)))
+            user = get(row, "end_user end_user_id on_behalf_of effective_user")
+            service = str(get(row, "actor_type principal_type", "")).lower() in (
+                "service",
+                "service_account",
+                "app",
+            ) or bool(row.get("service_account"))
+            group = (
+                "user" if user is not None else ("service" if service else "principal")
+            )
+            who = group + ":" + str(user if user is not None else actor)
+            n = get(
+                row,
+                "records_returned returned_count result_count results_count num_results returned results",
+            )
+            if isinstance(n, list):
+                n = len(n)
+            n = int(n) if n is not None else None
+            if n is not None and n < 0:
+                raise ValueError(f"Negative returned count in event {i}")
+            out.append(
+                dict(
+                    c=c,
+                    actor=who,
+                    via=str(actor),
+                    group=group,
+                    op=mapping.get("operations", {})
+                    .get(str(op), str(op))
+                    .strip()
+                    .lower(),
+                    n=n,
+                    day=dt.date().isoformat(),
+                    hour=dt.hour,
+                    row=i,
+                )
+            )
+    return out
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def api(path, body=None, version="2026-07"):
+    host = os.environ["PINECONE_HOST"].removeprefix("https://").rstrip("/")
+    if not re.fullmatch(r"[a-zA-Z0-9.-]+\.svc\.[a-zA-Z0-9.-]+\.pinecone\.io", host):
+        raise ValueError("Use the index host from the Pinecone console")
+    request = Request(
+        "https://" + host + path,
+        data=None if body is None else json.dumps(body, allow_nan=False).encode(),
+        headers={
+            "Api-Key": os.environ["PINECONE_API_KEY"],
+            "X-Pinecone-Api-Version": version,
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with build_opener(NoRedirect()).open(request, timeout=45) as resp:
+            return json.loads(resp.read() or b"{}")
+    except HTTPError as e:
+        detail = (
+            e.read(4096)
+            .decode("utf8", "replace")
+            .replace(os.environ["PINECONE_API_KEY"], "[hidden]")
+        )
+        stage = path.split("?")[0].split("/")[-1]
+        if e.code == 400 and "version" in detail.lower() and version == "2026-07":
+            return api(path, body, "2026-10")
+        if e.code == 400 and "version" in detail.lower() and version == "2026-10":
+            return api(path, body, "2026-01.alpha")
+        safe = (
+            re.sub(r"[a-zA-Z0-9_-]{22,}", "[hidden]", detail)[:360]
+            if e.code == 400
+            else ""
+        )
+        raise RuntimeError(
+            f"Pinecone HTTP {e.code} during {stage} ({version}) {safe}"
+        ) from None
+
+
+def snapshot(records, mode, prefix, budget, document_dim=None):
+    """Never delete data. Insert only in fresh namespaces. Fetch only supplied IDs."""
+    groups = defaultdict(list)
+    for r in records:
+        groups[r["c"]].append(r)
+    if mode == "local":
+        return records, dict(mode="local", read_units=0)
+    if not records or not re.fullmatch("[a-zA-Z0-9_-]{1,40}", prefix):
+        raise ValueError("Need records and an alphanumeric run prefix")
+    stats = api("/describe_index_stats", {})
+    names = {c: prefix + "-" + c for c in groups}
+    existing = stats.get("namespaces", {})
+    total = 0
+    for r in records:
+        if document_dim and any(
+            k == "embedding" or not k or k.startswith("_") or len(k.encode()) > 64
+            for k in r["m"]
+        ):
+            raise ValueError("Invalid or reserved document field name")
+        dimension = stats.get("dimension") or document_dim
+        if len(r["v"]) != dimension:
+            raise ValueError(f"Expected dimension {dimension}. Check record {r['id']}")
+        if len(r["id"].encode()) > 512 or len(names[r["c"]].encode()) > 512:
+            raise ValueError("ID or namespace too long")
+        if len(json.dumps(r["m"], allow_nan=False).encode()) > 39000:
+            raise ValueError("Metadata too large for demo loader")
+        if any(
+            k.startswith("$")
+            or not (
+                isinstance(x, (str, bool, int, float))
+                or isinstance(x, list)
+                and all(isinstance(y, str) for y in x)
+            )
+            for k, x in r["m"].items()
+        ):
+            raise ValueError(
+                "Pinecone mode requires flat metadata with scalar values or string lists"
+            )
+        total += 4 * len(r["v"]) + len(json.dumps(r["m"])) + len(r["id"].encode()) + 128
+    if total > budget * 1_000_000:
+        raise ValueError(
+            "Estimated data exceeds --budget-mb. Check remaining storage and egress."
+        )
+    if mode == "load":
+        if set(names.values()) & existing.keys() or len(names) + len(existing) > 100:
+            raise ValueError(
+                "Use a fresh prefix and stay within the Starter namespace limit"
+            )
+        print("Loading new namespaces with prefix", prefix, flush=True)
+        for c, group in groups.items():
+
+            def send(batch):
+                if document_dim:
+                    reply = api(
+                        f"/namespaces/{quote(names[c], safe='')}/documents/upsert",
+                        {"documents": batch},
+                    )
+                    if reply.get("errors") or reply.get(
+                        "upserted_count", len(batch)
+                    ) != len(batch):
+                        raise RuntimeError("Incomplete document upsert")
+                    return
+                reply = api("/vectors/upsert", dict(namespace=names[c], vectors=batch))
+                if reply.get("upsertedCount") != len(batch):
+                    raise RuntimeError("Incomplete upsert")
+
+            batch, size = [], 0
+            for r in group:
+                item = (
+                    dict(_id=r["id"], embedding=r["v"], **r["m"])
+                    if document_dim
+                    else dict(id=r["id"], values=r["v"], metadata=r["m"])
+                )
+                length = len(json.dumps(item)) + 2
+                if batch and (size + length > 1_800_000 or len(batch) >= 500):
+                    send(batch)
+                    batch, size = [], 0
+                batch.append(item)
+                size += length
+            if batch:
+                send(batch)
+    result, ru, missing, calls = [], 0, 0, 0
+    for c, group in groups.items():
+        start = 0
+        while start < len(group):
+            chunk = [r["id"] for r in group[start : start + 100]]
+            while (
+                len(urlencode({"ids": chunk, "namespace": names[c]}, doseq=True)) > 6500
+            ):
+                chunk = chunk[: len(chunk) // 2]
+            start += len(chunk)
+            for wait in [0, 1, 2, 4, 8, 16]:
+                if wait:
+                    time.sleep(wait)
+                reply = (
+                    api(
+                        f"/namespaces/{quote(names[c], safe='')}/documents/fetch",
+                        {"ids": chunk},
+                    )
+                    if document_dim
+                    else api(
+                        "/vectors/fetch?"
+                        + urlencode({"namespace": names[c], "ids": chunk}, doseq=True)
+                    )
+                )
+                calls += 1
+                units = reply.get("usage", {}).get(
+                    "read_units" if document_dim else "readUnits"
+                )
+                if units is None:
+                    missing += 1
+                else:
+                    ru += units
+                found = reply.get("documents" if document_dim else "vectors", {})
+                if all(k in found for k in chunk):
+                    break
+            else:
+                raise RuntimeError(
+                    f"Incomplete snapshot in {names[c]}. Retry --mode fetch with same prefix."
+                )
+            for k in chunk:
+                if document_dim:
+                    doc = dict(found[k])
+                    doc.pop("_id", None)
+                    result.append(dict(id=k, c=c, v=doc.pop("embedding"), m=doc))
+                    continue
+                result.append(
+                    dict(
+                        id=k, c=c, v=found[k]["values"], m=found[k].get("metadata", {})
+                    )
+                )
+    return result, dict(
+        mode=mode,
+        namespaces=names,
+        fetch_calls=calls,
+        reported_fetch_ru=ru,
+        unmetered_fetch_calls=missing,
+        estimated_record_bytes=total,
+    )

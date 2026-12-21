@@ -1,0 +1,43 @@
+scenario,method,TP,FN,FP,TN,recall,precision,false_positive_rate,f1,episodes,caught
+approved export,baseline,0,0,13,3,,0.0,81.25,0.0,0,0
+approved export,aggregate,0,0,14,2,,0.0,87.5,0.0,0,0
+approved export,trend,0,0,14,2,,0.0,87.5,0.0,0,0
+approved ramp,baseline,0,0,8,72,,0.0,10.0,0.0,0,0
+approved ramp,aggregate,0,0,0,80,,,0.0,,0,0
+approved ramp,trend,0,0,44,36,,0.0,55.0,0.0,0,0
+bulk burst,baseline,48,0,0,0,100.0,100.0,,100.0,48,48
+bulk burst,aggregate,48,0,0,0,100.0,100.0,,100.0,48,48
+bulk burst,trend,48,0,0,0,100.0,100.0,,100.0,48,48
+large responses,baseline,1,15,0,0,6.25,100.0,,11.76,16,1
+large responses,aggregate,13,3,0,0,81.25,100.0,,89.66,16,13
+large responses,trend,13,3,0,0,81.25,100.0,,89.66,16,13
+new identity burst,baseline,13,3,0,0,81.25,100.0,,89.66,16,13
+new identity burst,aggregate,16,0,0,0,100.0,100.0,,100.0,16,16
+new identity burst,trend,16,0,0,0,100.0,100.0,,100.0,16,16
+orientation,baseline,0,0,8,8,,0.0,50.0,0.0,0,0
+orientation,aggregate,0,0,3,13,,0.0,18.75,0.0,0,0
+orientation,trend,0,0,3,13,,0.0,18.75,0.0,0,0
+overtime,baseline,0,0,8,8,,0.0,50.0,0.0,0,0
+overtime,aggregate,0,0,2,14,,0.0,12.5,0.0,0,0
+overtime,trend,0,0,2,14,,0.0,12.5,0.0,0,0
+policy violation,baseline,0,16,0,0,0.0,,,0.0,16,0
+policy violation,aggregate,0,16,0,0,0.0,,,0.0,16,0
+policy violation,trend,0,16,0,0,0.0,,,0.0,16,0
+request ramp,baseline,20,140,0,0,12.5,100.0,,22.22,32,13
+request ramp,aggregate,0,160,0,0,0.0,,,0.0,32,0
+request ramp,trend,74,86,0,0,46.25,100.0,,63.25,32,31
+response ramp,baseline,0,80,0,0,0.0,,,0.0,16,0
+response ramp,aggregate,0,80,0,0,0.0,,,0.0,16,0
+response ramp,trend,37,43,0,0,46.25,100.0,,63.25,16,14
+routine,baseline,0,0,0,3474,,,0.0,,0,0
+routine,aggregate,0,0,0,3474,,,0.0,,0,0
+routine,trend,0,0,1,3473,,0.0,0.03,0.0,0,0
+scheduled peak,baseline,0,0,54,26,,0.0,67.5,0.0,0,0
+scheduled peak,aggregate,0,0,0,80,,,0.0,,0,0
+scheduled peak,trend,0,0,6,74,,0.0,7.5,0.0,0,0
+sustained plateau,baseline,0,64,0,0,0.0,,,0.0,16,0
+sustained plateau,aggregate,0,64,0,0,0.0,,,0.0,16,0
+sustained plateau,trend,9,55,0,0,14.06,100.0,,24.66,16,7
+weekly batch,baseline,0,0,15,17,,0.0,46.88,0.0,0,0
+weekly batch,aggregate,0,0,0,32,,,0.0,,0,0
+weekly batch,trend,0,0,0,32,,,0.0,,0,0
