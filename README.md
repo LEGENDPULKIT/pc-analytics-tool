@@ -53,6 +53,10 @@ The offline demo checks 100 fictional records and 130 log events against ten kno
 | [benchmarks/](benchmarks/) | Workload generators and public-data evaluation |
 | [docs/](docs/) | [Metric catalog](docs/CATALOG.md), [portability roadmap](docs/ROADMAP.md) and [decisions](docs/DECISIONS.md) |
 
+## Send and review read-only Pinecone queries
+
+Use the launcher’s **Send random API query batch (read only)** mode for practice traffic, or **Presentation demo (controlled risk cases)** to exercise history, namespace, broad-query and failed-request checks in one run. The demo uses clearly synthetic history and actor labels and never writes index records. The tool saves a readable `query_report.txt` plus JSONL evidence. See [`docs/API_QUERY_RUNNER.md`](docs/API_QUERY_RUNNER.md) for setup and the sensitive-data limitation.
+
 ## Reproduce the experiments
 
 The desktop launcher and CLI default to **persistent**. The launcher’s **Behavior detector** menu and the CLI option `--detector` also offer `adaptive`, `trend`, `aggregate` and `baseline` for comparisons. Scores prioritize human review. They do not establish malicious intent.

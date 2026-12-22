@@ -10,6 +10,7 @@ from tkinter.scrolledtext import ScrolledText
 import threading
 from queue import Queue, Empty
 import audit
+import api_query_runner
 from pc_analytics.behavior import DEFAULT_DETECTOR, DETECTORS
 from live_demo import HOST, SETTINGS
 
@@ -17,6 +18,8 @@ ROOT = Path(__file__).resolve().parent
 AUTO = "Upload by dimension (create or reuse audit indexes)"
 MODES = {
     "Scan Pinecone (read only)": "scan",
+    "Send random API query batch (read only)": "query",
+    "Presentation demo (controlled risk cases)": "demo",
     "Analyze local files": "local",
     "Upload new dataset and audit": "load",
     AUTO: "load",
@@ -30,10 +33,10 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
         if persistence_demo
         else "Pinecone analytics"
     )
-    root.geometry("800x695")
-    root.minsize(680, 620)
+    root.geometry("820x760")
+    root.minsize(680, 680)
     root.columnconfigure(1, weight=1)
-    root.rowconfigure(17, weight=1)
+    root.rowconfigure(19, weight=1)
     fields = {}
     widgets = {}
 
@@ -73,7 +76,7 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
             widgets[label].append(b)
         return v
 
-    ttk.Label(root, text="Collection audit", font=("Segoe UI", 16, "bold")).grid(
+    ttk.Label(root, text="Pinecone analytics", font=("Segoe UI", 16, "bold")).grid(
         row=0, column=0, columnspan=3, padx=12, pady=10, sticky="w"
     )
     mode = row("Mode", AUTO if dimension_demo else next(iter(MODES)), list(MODES))
@@ -113,22 +116,31 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
         SETTINGS.get("prefix", "") if verify and not dimension_demo else "",
     )
     row("API key", hidden=True)
+    row("Query count", "20")
+    row("Access policy", str(ROOT / "examples/api_access_policy.example.json"), pick="file")
     hint = StringVar()
     ttk.Label(root, textvariable=hint, wraplength=650).grid(
-        row=14, column=0, columnspan=3, sticky="w", padx=12, pady=8
+        row=16, column=0, columnspan=3, sticky="w", padx=12, pady=8
     )
 
     def refresh(*args):
         current = MODES[mode.get()]
         auto = mode.get() == AUTO
         for label, visible in {
-            "Dataset": current != "scan",
+            "Dataset": current not in ("scan", "query", "demo"),
+            "Query log": current not in ("query", "demo"),
+            "Behavior detector": True,
+            "Column mapping": current not in ("query", "demo"),
+            "Access policy": current == "query",
+            "Query count": current in ("query", "demo"),
+            "Report folder": True,
+            "Review date": current not in ("query", "demo"),
             "Index host": current != "local" and not auto,
-            "Index type": current != "local" and not auto,
+            "Index type": current not in ("local", "query", "demo") and not auto,
             "API key": current != "local",
-            "Namespace": current == "scan",
-            "Run prefix": current != "local",
-            "Vector field": current == "scan" and index.get() == "document",
+            "Namespace": current in ("scan", "query", "demo"),
+            "Run prefix": current not in ("local", "query", "demo"),
+            "Vector field": current in ("query", "demo") or (current == "scan" and index.get() == "document"),
         }.items():
             for w in widgets[label]:
                 w.grid() if visible else w.grid_remove()
@@ -140,6 +152,8 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
         hint.set(
             {
                 "scan": "Read only. Leave namespace and prefix blank for all namespaces. Query log is optional. Review date is YYYY-MM-DD or blank for today.",
+                "query": "Sends read-only searches using sampled vectors. One in five uses a broad top_k=60. Actor names are practice labels; events accumulate in the output folder for later baselines.",
+                "demo": "Runs a controlled presentation scenario: synthetic history, new-namespace and policy cases, broad searches, and three deliberate invalid-vector requests. No index data is changed.",
                 "local": "No network access. Choose a dense vector dataset. Fields are auto-detected when possible; logs, mapping and review date are optional.",
                 "load": "Writes to fresh namespaces. Match the index dimension to the data. Document uploads use the embedding field. Logs stay local.",
             }[current]
@@ -150,10 +164,10 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
     refresh()
     status = StringVar(value="Ready")
     ttk.Label(root, textvariable=status, wraplength=740).grid(
-        row=16, column=0, columnspan=3, padx=12, sticky="w"
+        row=18, column=0, columnspan=3, padx=12, sticky="w"
     )
-    preview = ScrolledText(root, height=10, wrap="word")
-    preview.grid(row=17, column=0, columnspan=3, padx=12, pady=8, sticky="nsew")
+    preview = ScrolledText(root, height=8, wrap="word")
+    preview.grid(row=19, column=0, columnspan=3, padx=12, pady=8, sticky="nsew")
     queue = Queue()
 
     def worker(config, current, key, out):
@@ -171,6 +185,56 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
             name: os.environ.get(name) for name in ("PINECONE_HOST", "PINECONE_API_KEY")
         }
         try:
+            if current in ("query", "demo"):
+                os.environ.update(
+                    PINECONE_HOST=config["Index host"], PINECONE_API_KEY=key
+                )
+                reviews_path = out / "query_reviews.jsonl"
+                previous_count = (
+                    sum(1 for line in reviews_path.read_text(encoding="utf8").splitlines() if line.strip())
+                    if reviews_path.exists()
+                    else 0
+                )
+                query_args = [
+                    "--random-count",
+                    config["Query count"],
+                    "--namespace",
+                    config["Namespace"] or "__default__",
+                    "--out",
+                    str(out),
+                    "--detector",
+                    config["Behavior detector"],
+                    "--vector-field",
+                    config["Vector field"] or "embedding",
+                ]
+                if current == "demo":
+                    query_args.append("--presentation-demo")
+                    query_args.extend([
+                        "--policy",
+                        str(ROOT / "examples/api_presentation_policy.example.json"),
+                    ])
+                elif config["Access policy"]:
+                    query_args.extend(["--policy", config["Access policy"]])
+                api_query_runner.main(query_args)
+                rows = [
+                    json.loads(line)
+                    for line in reviews_path.read_text(encoding="utf8").splitlines()[previous_count:]
+                    if line.strip()
+                ]
+                flagged = sum(bool(item.get("review")) for item in rows)
+                body = (
+                    f"Searches sent: {len(rows)}\n"
+                    f"Flagged for review: {flagged}\n"
+                    f"No flag: {len(rows) - flagged}\n\n"
+                    f"Open query_report.txt for the readable summary.\n"
+                    f"Open query_reviews.jsonl for each search and its checks.\n"
+                    f"Open events.jsonl for the activity log.\n"
+                )
+                if (out / "behavior_findings.jsonl").exists():
+                    body += "Open behavior_findings.jsonl for historical account-day alerts.\n"
+                queue.put((True, str(out), body))
+                return
+
             for k, opt in [
                 ("Query log", "--log"),
                 ("Column mapping", "--map"),
@@ -263,10 +327,24 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
         config = {k: v.get().strip() for k, v in fields.items()}
         current = MODES[config["Mode"]]
         key = config.pop("API key")
-        if current != "scan" and not config["Dataset"]:
+        if current not in ("scan", "query", "demo") and not config["Dataset"]:
             return status.set("Choose a dataset first.")
+        if current in ("query", "demo"):
+            try:
+                count = int(config["Query count"])
+                minimum = 15 if current == "demo" else 1
+                if not minimum <= count <= 50:
+                    raise ValueError
+            except ValueError:
+                return status.set(
+                    "Presentation demo needs 15–50 valid searches."
+                    if current == "demo"
+                    else "Query count must be a number from 1 to 50."
+                )
         if not config["Report folder"]:
             return status.set("Choose a report folder.")
+        if current in ("scan", "query", "demo") and not config["Index host"]:
+            return status.set("Enter the Pinecone index host from the console.")
         if current != "local" and (
             not key or not key.isascii() or any(x.isspace() for x in key)
         ):
@@ -309,8 +387,13 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
         preview.delete("1.0", "end")
         button.config(state="disabled")
         status.set("Running " + current + " ...")
-        out = Path(config["Report folder"]) / datetime.now().strftime(
-            "%Y%m%d-%H%M%S-%f"
+        out = (
+            Path(config["Report folder"])
+            / ("api-presentation-demo" if current == "demo" else "api-query-batches")
+            if current in ("query", "demo")
+            else Path(config["Report folder"]) / datetime.now().strftime(
+                "%Y%m%d-%H%M%S-%f"
+            )
         )
         threading.Thread(
             target=worker, args=(config, current, key, out), daemon=True
@@ -318,7 +401,19 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
         root.after(200, poll)
 
     button = ttk.Button(root, text="Run audit", command=start)
-    button.grid(row=15, column=1, pady=5, sticky="ew")
+    button.grid(row=17, column=1, pady=5, sticky="ew")
+
+    def refresh_button(*args):
+        button.configure(
+            text="Run presentation demo"
+            if MODES[mode.get()] == "demo"
+            else "Send and review queries"
+            if MODES[mode.get()] == "query"
+            else "Run audit"
+        )
+
+    mode.trace_add("write", refresh_button)
+    refresh_button()
     if verify:
         widgets["API key"][1].focus_set()
     root.mainloop()

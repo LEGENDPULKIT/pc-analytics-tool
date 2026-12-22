@@ -1,0 +1,16 @@
+{
+  "actors": {
+    "sam": {
+      "clearance": "internal",
+      "allowed_namespaces": ["__default__"]
+    },
+    "ana": {
+      "clearance": "internal",
+      "allowed_namespaces": ["__default__"]
+    },
+    "lee": {
+      "clearance": "internal",
+      "allowed_namespaces": ["billing"]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "actors": {
+    "sam": {
+      "clearance": "internal",
+      "allowed_namespaces": ["__default__", "help"]
+    },
+    "ana": {
+      "clearance": "confidential",
+      "allowed_namespaces": ["__default__", "billing"]
+    }
+  }
+}

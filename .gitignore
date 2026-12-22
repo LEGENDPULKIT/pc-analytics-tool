@@ -49,4 +49,5 @@ redset-list.xml
 !sample/records.jsonl
 !sample/events.jsonl
 !examples/products.tsv
+!examples/api_queries.example.jsonl
 !docs/results/**/*.csv
