@@ -39,7 +39,7 @@
 <label data-modes="load scan">Pinecone API key<input name="key" type="password" autocomplete="off" required></label>
 <div data-modes="local load scan">
 <div class="row"><label>Query log (optional)<input type="file" name="log"></label><label>Column mapping (optional)<input type="file" name="map" accept=".json"></label></div>
-<p class="hint">CSV, TSV, JSON, JSONL, NDJSON or Parquet. Use JSON for mappings. Maximum combined upload 100 MB.</p>
+<p class="hint">CSV, TSV, JSON, JSONL, NDJSON or Parquet. Fields are detected automatically where possible; add a JSON mapping only if a file is ambiguous. Maximum combined upload 100 MB.</p>
 <div class="row"><label>Review date<input type="date" name="as-of"></label><label>Evaluate from<input type="date" name="eval-from"></label></div>
 </div>
 <div class="row"><label>Behavior detector<select name="detector"><option value="persistent">Persistent</option><option value="adaptive">Adaptive</option><option value="trend">Trend</option><option value="aggregate">Aggregate</option><option value="baseline">Baseline</option></select></label><label data-modes="local load scan">UTC offset<input name="utc-offset" type="number" value="0" min="-23.99" max="23.99" step="any"></label></div>

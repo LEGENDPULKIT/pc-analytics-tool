@@ -100,29 +100,31 @@ def run(
                     f"{c} / {rid} — {why}",
                 )
 
-            raw = pack(f"<{len(v)}f", *(x or 0 for x in v))
-            if not any(raw):
-                flag(
-                    "zero_vector",
-                    0,
-                    "nonzero",
-                    "high",
-                    "All coordinates are zero. Re-embed the source.",
-                )
-            else:
-                eligible["duplicate_vector"] += 1
-                digest = sha256(raw).digest()
-                if digest in seen:
+            if v is not None:
+                raw = pack(f"<{len(v)}f", *(x or 0 for x in v))
+                eligible["vectors"] += 1
+                if not any(raw):
                     flag(
-                        "duplicate_vector",
-                        seen[digest],
-                        "unique",
-                        "medium",
-                        f"Same float32 vector as {seen[digest]}. Compare sources before merging.",
-                        seen[digest],
+                        "zero_vector",
+                        0,
+                        "nonzero",
+                        "high",
+                        "All coordinates are zero. Re-embed the source.",
                     )
                 else:
-                    seen[digest] = rid
+                    eligible["duplicate_vector"] += 1
+                    digest = sha256(raw).digest()
+                    if digest in seen:
+                        flag(
+                            "duplicate_vector",
+                            seen[digest],
+                            "unique",
+                            "medium",
+                            f"Same float32 vector as {seen[digest]}. Compare sources before merging.",
+                            seen[digest],
+                        )
+                    else:
+                        seen[digest] = rid
             visibility = m.get("visibility", m.get("access", m.get("public")))
             if str(visibility).lower() in (
                 "public",
@@ -158,7 +160,7 @@ def run(
                         "high",
                         f"Expiry {dt} precedes {asof}. Reconcile with retention policy.",
                     )
-        eligible["zero_vector"] = len(data)
+        eligible["zero_vector"] = eligible["vectors"]
         metrics = {k: metric(counts[k], eligible[k]) for k in CHECKS}
         metrics["activity_shift"] = metric(
             shifts[c], scored[c], "% scored actor-days touching collection"
@@ -224,6 +226,30 @@ def report(folder):
             lines.append(
                 "Mixed dimensions. A single dense field cannot store this dataset. Keep embedding spaces separate."
             )
+    coverage = source.get("vector_coverage")
+    if coverage and coverage["vectors"] < coverage["records"]:
+        if coverage["vectors"]:
+            lines.append(
+                f"Vectors available for {coverage['vectors']} of {coverage['records']} records."
+            )
+        else:
+            lines.append(
+                "No dense vectors detected. Vector checks unavailable; metadata checks still ran."
+            )
+    auto_mapping = source.get("auto_mapping", {})
+    if auto_mapping:
+        parts = []
+        for kind, columns in auto_mapping.items():
+            parts.extend(f"{kind} {field} ← {column}" for field, column in columns.items())
+        lines.append("Auto-detected fields  " + "; ".join(parts))
+    if source.get("generated_ids"):
+        lines.append("Record IDs were generated from row numbers where the input had no ID field.")
+    if source.get("constructed_vectors_from"):
+        lines.append(
+            "Vector values assembled from numeric feature columns: "
+            + ", ".join(source["constructed_vectors_from"])
+            + ". These are numeric features, not verified model embeddings."
+        )
     for route in source.get("routes", []):
         lines.append(
             f"{route['index']}  |  {route['dimension']}D  |  {route['records']} fetched  |  "
@@ -384,10 +410,16 @@ def main(argv=None):
             event["c"] = aliases.get(event["c"], event["c"])
     if not records and args.mode != "scan":
         p.error("empty data file")
+    vector_records = [r for r in records if r.get("v") is not None]
+    if args.mode != "local" and len(vector_records) != len(records):
+        raise ValueError(
+            "Pinecone upload and fetch require a dense vector for every record. "
+            "Use local mode for metadata-only datasets."
+        )
+    dimensions = dict(sorted(Counter(len(r["v"]) for r in vector_records).items()))
     print(
-        f"{len(records)} records, dimensions {dict(Counter(len(r['v']) for r in records))}, {len(events)} events"
+        f"{len(records)} records, vector dimensions {dimensions}, {len(events)} events"
     )
-    dimensions = dict(sorted(Counter(len(r["v"]) for r in records).items()))
     if len(dimensions) > 1 and args.mode in ("load", "fetch") and not args.auto_index:
         raise ValueError(
             f"Mixed vector dimensions {dimensions}. Use local mode or --mode load --auto-index."
@@ -417,6 +449,10 @@ def main(argv=None):
             args.document_dim,
         )
     source["input_dimensions"] = dimensions
+    source["vector_coverage"] = {
+        "vectors": len(vector_records),
+        "records": len(records),
+    }
     findings, score = run(
         records,
         events,
@@ -464,6 +500,12 @@ def main(argv=None):
                 "% input records (local preflight)",
             )
     score.update(source=source, utc_offset=args.utc_offset)
+    if mapping.get("_auto_detected"):
+        source["auto_mapping"] = mapping["_auto_detected"]
+    if mapping.get("_generated_ids"):
+        source["generated_ids"] = True
+    if mapping.get("_auto_vector_columns", {}).get("records"):
+        source["constructed_vectors_from"] = mapping["_auto_vector_columns"]["records"]
     folder = Path(args.out)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "findings.jsonl").write_text(

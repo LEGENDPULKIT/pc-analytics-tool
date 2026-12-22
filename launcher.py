@@ -140,7 +140,7 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
         hint.set(
             {
                 "scan": "Read only. Leave namespace and prefix blank for all namespaces. Query log is optional. Review date is YYYY-MM-DD or blank for today.",
-                "local": "No network access. Choose a dense vector dataset. Logs, mapping and review date are optional.",
+                "local": "No network access. Choose a dense vector dataset. Fields are auto-detected when possible; logs, mapping and review date are optional.",
                 "load": "Writes to fresh namespaces. Match the index dimension to the data. Document uploads use the embedding field. Logs stay local.",
             }[current]
         )
@@ -212,7 +212,20 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
                     rows = audit.read(config["Dataset"], "records", mapping)
                     if not rows:
                         raise ValueError("Empty dataset")
-                    argv.extend(["--document-dim", str(len(rows[0]["v"]))])
+                    dimensions = {
+                        len(record["v"])
+                        for record in rows
+                        if record.get("v") is not None
+                    }
+                    if not dimensions:
+                        raise ValueError(
+                            "Pinecone upload needs dense vectors; this file has none."
+                        )
+                    if len(dimensions) != 1:
+                        raise ValueError(
+                            "Choose automatic dimension routing for mixed-size vectors."
+                        )
+                    argv.extend(["--document-dim", str(next(iter(dimensions)))])
                     del rows
             audit.main(argv)
             queue.put((True, str(out), (out / "report.txt").read_text(encoding="utf8")))
@@ -273,6 +286,7 @@ def launch(verify=False, persistence_demo=False, dimension_demo=False):
                     {
                         len(r["v"])
                         for r in audit.read(config["Dataset"], "records", mapping)
+                        if r.get("v") is not None
                     }
                 )
                 if not dims:
