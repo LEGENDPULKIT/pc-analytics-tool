@@ -3,6 +3,7 @@ const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').rep
 const fmt=n=>n==null?'—':n.toLocaleString('en-US')
 const title=x=>esc(x.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase()))
 const paths={
+ 'Live monitor':'M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
  'Query analyzer':'M5 3l15 9-15 9z',
  Relationships:'M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 7l6 4m0 2-6 4',
  Overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -18,9 +19,9 @@ const paths={
 const icon=name=>`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`
 document.querySelectorAll('i[data-i]').forEach(i=>i.innerHTML=icon(i.dataset.i))
 const levels=['high','medium','low'], colors=['#ed7667','#f2b74d','#809bd5']
-const sources={queries:'Query session',sample:'Sample data',scan:'Read-only scan',load:'Pinecone upload',local:'Local files'}
+const sources={external:'Gateway snapshot',queries:'Query session',sample:'Sample data',scan:'Read-only scan',load:'Pinecone upload',local:'Local files'}
 const checks={activity_shift:'Unusual account activity',zero_vector:'Zero vector',duplicate_vector:'Duplicate vector',expired:'Expired record',public_email:'Public email address',no_reads:'No reads observed'}
-const pages=['Overview','Query analyzer','Relationships','Findings','Collections','Actors','Query log','Report']
+const pages=['Overview','Live monitor','Query analyzer','Relationships','Findings','Collections','Actors','Query log','Report']
 let data,s,events,findings,actors,page,urls=[]
 const pill=l=>`<span class="pill ${l}">${title(l)}</span>`
 const table=(columns,rows)=>rows.length?`<div class="scroll"><table><thead><tr>${columns.split('|').map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<p class="empty">No matching entries in this audit.</p>'
@@ -33,6 +34,7 @@ function findingTable(list){
 }
 function go(name,filter='',day=''){
  if(queryBusy)return
+ stopMonitor()
  if(page==='Query analyzer' && $('queryForm'))saveQueryForm()
  window.onresize=null
  if(name!=='Query log')investigation=null
@@ -41,14 +43,20 @@ function go(name,filter='',day=''){
  $('modal').close()
  $('current').textContent=name
  $('source').textContent=name==='Query analyzer'?'Pinecone search':sources[data.mode]
- $('export').hidden=name==='Query analyzer'
+ $('export').hidden=name==='Query analyzer'||name==='Live monitor'
  $('nav').innerHTML=pages.map(p=>`<button data-page="${p}" class="${p===page?'active':''}">${icon(p)}${p}${p==='Findings'?'<small>'+findings.length+'</small>':''}</button>`).join('')
+ if(name==='Live monitor'){
+  $('source').textContent='External applications'
+  showMonitor()
+  window.scrollTo(0,0)
+  return
+ }
  if(name==='Query analyzer'){
   showQueryAnalyzer()
   window.scrollTo(0,0)
   return
  }
- const head=`<h1>${name==='Overview'?'Audit overview':name}<span class="tag">${sources[data.mode]}</span></h1><p>Reviewed as of ${esc(s.as_of)} · ${title(s.baselines.detector)} detector · ${events.length?esc(s.log_range.join(' to '))+' (UTC'+(s.utc_offset>=0?'+':'')+esc(s.utc_offset)+')':'No logged activity'}</p>`+(data.mode==='queries'?'<div class="sessionNote">Successful searches and supplied history only. No index inventory. <button class="link" id="returnAudit">Restore previous audit</button></div>':'')
+ const head=`<h1>${name==='Overview'?'Audit overview':name}<span class="tag">${sources[data.mode]}</span></h1><p>Reviewed as of ${esc(s.as_of)} · ${title(s.baselines.detector)} detector · ${events.length?esc(s.log_range.join(' to '))+' (UTC'+(s.utc_offset>=0?'+':'')+esc(s.utc_offset)+')':'No logged activity'}</p>`+(['external','queries'].includes(data.mode)?'<div class="sessionNote">Successful searches and supplied history only. No index inventory. <button class="link" id="returnAudit">Restore previous audit</button></div>':'')
  let body=''
  if(name==='Overview')body=overview()
  else if(name==='Relationships')body=relationshipPanel()

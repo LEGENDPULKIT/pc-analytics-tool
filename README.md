@@ -15,6 +15,18 @@ Open [PineScope](http://127.0.0.1:8765/). The sample runs offline. Open **Unusua
 
 Choose **New audit** for local files or a Pinecone read-only scan. Supply the application query log separately for behavior checks. Upload by dimension requires explicit confirmation and can create indexes and write records. Keep the server on loopback for individual use. Requests including multipart overhead must fit within 100 MB. Parquet needs the optional requirements.
 
+### Monitor another application
+
+Open **Live monitor → Connect app**, enter your Pinecone document index host and a service name, and copy the generated token into the server application's secret store as `PINESCOPE_TOKEN`. The application keeps its own read-only `PINECONE_API_KEY`. Use the same computer and route dense searches to the gateway. An example using an existing document ID is
+
+```sh
+python examples/gateway_client.py --namespace YOUR_NAMESPACE --record-id YOUR_DOCUMENT --actor test-user
+```
+
+The monitor updates as searches complete. Direct queries sent straight to Pinecone bypass it. See [the application integration guide](docs/LIVE_MONITOR.md) for the request format, history, policy, retention and limitations.
+
+In the [live middleware test](docs/results/live-monitor/report.md), one submission produced four distinct searches, three expected alerts and no duplicates.
+
 ### Run a live search
 
 See the [controlled live search results](docs/results/query-analyzer/report.md) for examples of broad searches, namespace policy violations and unusual retrieval volume.

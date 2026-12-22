@@ -12,6 +12,7 @@ from starlette.datastructures import UploadFile
 
 import audit
 import demo
+import live_gateway
 from query_dashboard import run_query
 from pc_analytics.loader import connection
 from pc_analytics.behavior import DEFAULT_DETECTOR, DETECTORS
@@ -19,6 +20,7 @@ from pc_analytics.behavior import DEFAULT_DETECTOR, DETECTORS
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(live_gateway.router)
 app.mount("/assets", StaticFiles(directory=WEB), name="assets")
 EXTENSIONS = {".csv", ".tsv", ".json", ".jsonl", ".ndjson", ".parquet"}
 
@@ -32,9 +34,14 @@ async def local_only(request: Request, call_next):
     ):
         return JSONResponse({"detail": "Use the local dashboard address."}, 403)
     if request.method == "POST":
-        if request.headers.get("x-audit-client") != "dashboard":
+        external = request.url.path == "/api/v1/search"
+        if external and origin:
+            return JSONResponse({"detail": "Use a server-side client."}, 403)
+        if not external and request.headers.get("x-audit-client") != "dashboard":
             return JSONResponse({"detail": "Open the dashboard to run an audit."}, 403)
         length = request.headers.get("content-length", "")
+        if external and (not length.isdigit() or int(length) > 1_000_000):
+            return JSONResponse({"detail": "Search requests must fit in 1 MB."}, 413)
         if not length.isdigit() or int(length) > 100_000_000:
             return JSONResponse({"detail": "Upload at most 100 MB per run."}, 413)
     response = await call_next(request)
@@ -140,9 +147,12 @@ def sample():
 
 @app.post("/api/audit")
 @app.post("/api/query")
+@app.post("/api/live/connect")
 async def new_audit(request: Request):
     try:
         async with request.form(max_files=3, max_fields=20) as form:
+            if request.url.path == "/api/live/connect":
+                return await run_in_threadpool(live_gateway.connect, form, save)
             if request.url.path == "/api/query":
                 return await run_in_threadpool(run_query, form, save)
             return await run_in_threadpool(execute, form)

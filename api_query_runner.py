@@ -320,6 +320,8 @@ def execute_search(
     classification_field,
     broad_top_k=50,
     failure_burst=3,
+    *,
+    delegated=True,
 ):
     """Execute one document search. The dashboard and CLI share these checks."""
     vector = item.get("vector")
@@ -339,7 +341,7 @@ def execute_search(
     if query_filter is not None and not isinstance(query_filter, dict):
         raise ValueError("A filter must be a JSON object.")
     flags, metrics, matches = [], {}, []
-    internal_actor = "user:" + actor
+    internal_actor = ("user:" if delegated else "service:") + actor
     seen = known_collections.get(internal_actor, set())
     if seen and namespace not in seen:
         flags.append(
@@ -436,6 +438,8 @@ def execute_search(
     metrics["elapsed_ms"] = round((perf_counter() - started) * 1000, 1)
     review["review"] = bool(flags)
     logged = event(timestamp, caller, actor, namespace, review["returned_count"])
+    if not delegated:
+        logged.pop("end_user")
     logged["status"] = review["status"]
     return review, logged, matches
 

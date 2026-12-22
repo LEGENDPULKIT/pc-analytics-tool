@@ -151,7 +151,7 @@ function renderQueries(){
   if(btn){selectedQuery=Number(btn.dataset.run);renderQueries();$('queryResult').scrollIntoView({block:'start'})}
  }
  $('queryGraph').onclick=()=>{
-  if(data.mode!=='queries')previousAudit=data
+  if(!['external','queries'].includes(data.mode))previousAudit=data
   displayAudit(sessionGraph)
   go('Relationships')
  }
