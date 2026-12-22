@@ -24,8 +24,8 @@ AI assisted with research, code, test fixtures, validation and documentation. Ea
 
 | Team member | Contribution | Estimated total |
 |---|---|---|
-| Faizan | Researched how Pinecone works. Proposed the graph idea that informed how we relate each actor's activity to peers and accessed collections. Co-prepared the final presentation. | About 8 hours |
-| Pulkit | Implemented the analytics tool, collected datasets and tested the tool. Co-prepared the final presentation. | About 8 hours |
+| Faizan | Collected the datasets, researched how Pinecone works and set up Pinecone. Proposed the relationship graph. Co-prepared the final presentation. | About 8 hours |
+| Pulkit | Implemented and tested the analytics tool. Co-prepared the final presentation. | About 8 hours |
 
 Both estimates include presentation work. The team spent approximately 16 person-hours in total.
 
