@@ -1,4 +1,4 @@
-"""Single-process, loopback-only search gateway. Only sanitized telemetry is retained."""
+"""Single-process loopback search gateway. Only sanitized telemetry is retained."""
 
 import asyncio
 from collections import defaultdict, deque

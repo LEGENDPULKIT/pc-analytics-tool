@@ -18,7 +18,7 @@ All six metrics are **computed by the tool**. Pinecone supplies stored data and 
 **Security and compliance** — Which publicly labelled records might expose contact details?
 
 - **Source, entity and window.** Computed from the metadata of each record in the current snapshot. Cost **S + M**.
-- **Method.** Use the first present key in the order `visibility`, `access`, `public`. Lowercase its string value. Known public values are `public` and `true`. Known nonpublic values are `private`, `false`, `internal` and `restricted`. Exclude other or missing values from the denominator. An unknown higher-priority value masks lower-priority keys.
+- **Method.** Use the first present key in the order `visibility`, `access`, `public`. Trim surrounding whitespace and lowercase its string value. Known public values are `public` and `true`. Known nonpublic values are `private`, `false`, `internal` and `restricted`. Exclude other or missing values from the denominator. An unknown higher-priority value masks lower-priority keys.
 - **Rate.** Count records with a known public label and at least one email-pattern match, divided by **all records with known visibility**. Search the entire JSON-serialized metadata, including keys. Multiple matches in one record count once. The Python pattern is `(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b`.
 - **Decision.** Policy target zero. Each match is high severity, confidence 0.80. Verify actual access permissions and whether publication was intentional. The rule can miss sensitive information and can match shared mailboxes.
 
@@ -36,7 +36,7 @@ All six metrics are **computed by the tool**. Pinecone supplies stored data and 
 **Compliance** — Which records have passed their stated retention date?
 
 - **Source, entity and window.** Computed from snapshot metadata against the UTC review date (`--as-of`, default current UTC date). Cost **S + M**.
-- **Method and rate.** Read `expires_at`, falling back to `expiry_date` only when the first key is absent. Count records whose parsed UTC expiry date is strictly earlier than the review date, divided by records with a usable expiry. Equal dates remain eligible through that day. Missing, falsy or unparseable values are excluded. Check coverage against collection size.
+- **Method and rate.** Read `expires_at`, falling back to `expiry_date` only when the first key is absent. Count records whose parsed UTC expiry date is strictly earlier than the review date, divided by records with a usable expiry. Equal dates remain eligible through that day. Trim whitespace before parsing. Unix timestamp 0 is a valid date. Missing values, booleans and unparseable dates are excluded. Check coverage against collection size.
 - **Decision.** Target zero past-due records. Each is high severity, confidence 0.99 in the comparison. Reconcile the metadata with the retention policy before deleting anything. This check cannot detect source deletions without an authoritative inventory.
 
 ### 4. zero_vector · data_quality
@@ -44,7 +44,7 @@ All six metrics are **computed by the tool**. Pinecone supplies stored data and 
 **ML engineer** — Which embeddings have no usable direction for cosine retrieval?
 
 - **Source, entity and window.** Computed per input record before load or manifest fetch, or per record in the current local dataset or read-only scan. Cost **V** for local preflight, **S + V** for a stored scan.
-- **Method and rate.** Normalize exact signed zeros to positive zero, pack coordinates as little-endian float32 and count vectors whose packed bytes are all zero. Divide by all inspected records in the collection. In cloud manifest runs the denominator is fetched records plus locally excluded zero vectors. The other stored-record metrics only see fetched records. If every input vector is zero, use local mode for the report.
+- **Method and rate.** Normalize both signs of zero, including values rounding to zero at float32 precision. Pack coordinates as little-endian float32 and count vectors whose packed bytes are all zero. Divide by records with a usable vector in that collection. In cloud manifest runs the denominator is fetched records plus locally excluded zero vectors. The other stored-record metrics only see fetched records. Collections entirely excluded during preflight retain all six metric entries with unavailable measurements marked N/A. If every input vector is zero, use local mode for the report.
 - **Decision.** Expect a nonzero vector. Each zero is high severity, confidence 0.99. Re-embed the source and investigate the ingestion step.
 
 ### 5. duplicate_vector · data_quality
@@ -60,7 +60,7 @@ All six metrics are **computed by the tool**. Pinecone supplies stored data and 
 **DBA** — Which populated collections deserve an archival review?
 
 - **Source, entity and window.** Computed per collection from record presence and the full supplied event interval, including historical days. Cost **S + L** when inventory comes from a scan. Reuse the existing snapshot.
-- **Method and unit.** Count events with normalized operation `query`, `search`, `fetch`, `read`, `get` or `retrieve`. The [loader](../pc_analytics/loader.py) applies configured operation aliases before trimming and lowercasing. A request returning zero results still counts. The denominator shown for context is all collection events. The value is a number of read events, never a percentage.
+- **Method and unit.** Count events with normalized operation `query`, `search`, `fetch`, `read`, `get` or `retrieve`. The [loader](../pc_analytics/loader.py) applies configured operation aliases before trimming and lowercasing. A successful request returning zero results still counts. Exclude events explicitly marked failed, failure, error, denied or aborted (case-insensitive) from the read count. Missing status is treated as successful. Keep failed attempts in the behavioral profile and total event count. The denominator shown for context is all collection events. The value is a number of read events, never a percentage.
 - **Decision.** Expect at least one observed read. Flag zero reads only if the collection contains inspected records and the overall log has at least one event. No events for this collection can therefore produce a valid zero. An empty global log or empty collection yields N/A. Low severity, confidence 0.55. Verify log coverage, operation aliases and seasonality before archiving.
 
 ## Behavioral scoring
@@ -142,6 +142,6 @@ The [known-answer fixture](results/demo-validation.md) tests all six checks. The
 |---|---|
 | Near duplicates and mixed models | Similarity cutoffs need labelled pairs per model. Equal vector length cannot establish model identity. |
 | Deletion reconciliation | Requires an authoritative list of current source records. |
-| Permission violations and automatic blocking | Require trusted entitlement and approval data. Behavior alone cannot distinguish an approved export from misuse. |
+| Permission violations and automatic blocking | The six core metrics do not assume trusted entitlement data. The optional live gateway can flag explicit allowlist violations when a policy is supplied. It does not block requests. |
 | Internal search graph costs and latency dashboards | The observed requests do not reveal the internal execution path. Operational health was optional. |
 | One overall database score | Combining unrelated rates would hide missing coverage and obscure what the owner should investigate. |

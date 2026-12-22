@@ -12,8 +12,8 @@ from starlette.datastructures import UploadFile
 
 import audit
 import demo
-import live_gateway
-from query_dashboard import run_query
+from pc_analytics import live_gateway
+from pc_analytics.query_dashboard import run_query
 from pc_analytics.loader import connection
 from pc_analytics.behavior import DEFAULT_DETECTOR, DETECTORS
 

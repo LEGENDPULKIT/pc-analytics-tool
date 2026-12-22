@@ -68,12 +68,19 @@ The offline demo checks 100 fictional records and 130 log events against ten kno
 
 | Location | Purpose |
 |---|---|
-| [pc_analytics/](pc_analytics/) | Input normalization, Pinecone adapters and behavioral scoring |
+| [pc_analytics/](pc_analytics/) | Input normalization, Pinecone adapters, behavioral scoring, dashboard queries and live middleware |
+| [dashboard.py](dashboard.py) and [web/](web/) | Local web server and dashboard assets |
+| [api_query_runner.py](api_query_runner.py) | Read-only query runner |
 | [audit.py](audit.py) and [launcher.py](launcher.py) | Command line and desktop entry points |
 | [sample/](sample/) and [examples/](examples/) | Fictional inputs and alternative field mappings |
 | [tests/](tests/) | Offline tests with simulated cloud requests |
 | [benchmarks/](benchmarks/) | Workload generators and public-data evaluation |
 | [docs/](docs/) | [Metric catalog](docs/CATALOG.md), [portability roadmap](docs/ROADMAP.md) and [decisions](docs/DECISIONS.md) |
+| [docs/submission/](docs/submission/) | [Roadmap PDF](docs/submission/Database-portability-roadmap.pdf) and [decision log PDF](docs/submission/Decision-log.pdf) |
+| [docs/presentation/](docs/presentation/) | [Walkthrough](docs/presentation/FINAL_DEMO.md), slides and project guide |
+| [docs/results/](docs/results/) | Reviewed experiments and [six-check validation](docs/results/demo-validation.md) |
+
+Generated data stays outside Git. Benchmark downloads and working files live under `.local/benchmarks/`. Local demo exports go to `sample-output/`, and private audit runs stay in `reviews/` or the selected output directory. Keep credentials and local settings private.
 
 ## Send and review read-only Pinecone queries
 

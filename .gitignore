@@ -21,6 +21,8 @@ Thumbs.db
 .DS_Store
 
 # Audits, private datasets, downloads and generated experiments
+/.local/
+/tmp/
 *-status.txt
 redset-list.xml
 *.parquet

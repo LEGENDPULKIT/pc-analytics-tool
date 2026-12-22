@@ -9,9 +9,9 @@ class GatewayTests(TestCase):
     def setUp(self):
         from fastapi.testclient import TestClient
         from dashboard import app
-        from live_gateway import Gateway
+        from pc_analytics.live_gateway import Gateway
 
-        active = patch("live_gateway.gateway", Gateway())
+        active = patch("pc_analytics.live_gateway.gateway", Gateway())
         self.gateway = active.start()
         self.addCleanup(active.stop)
         self.client = TestClient(app, base_url="http://127.0.0.1")

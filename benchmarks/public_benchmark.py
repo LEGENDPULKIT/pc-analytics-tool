@@ -174,7 +174,7 @@ def save(name, rows):
 
 
 def main():
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     runs, cases, evidence = [], [], []
 
     def add(result):

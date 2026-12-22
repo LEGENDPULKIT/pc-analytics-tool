@@ -5,11 +5,12 @@ from tempfile import TemporaryDirectory
 from pathlib import Path
 
 from benchmarks.compare_detectors import generate, WORKLOADS, SEEDS
+from benchmarks import RESULTS
 from benchmarks.download_redset import FILES, ROOT, download
 from benchmarks.validation import FRESH, metrics, paired
 from pc_analytics.loader import read
 
-OUT = ROOT.parent / "docs/results/adaptive"
+OUT = RESULTS / "adaptive"
 
 
 def summarize(source, runs, cases):
@@ -120,7 +121,7 @@ def evaluate_source(source):
 def main():
     from concurrent.futures import ProcessPoolExecutor
 
-    ROOT.mkdir(exist_ok=True)
+    ROOT.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
     sources = (
         "synthetic-full",

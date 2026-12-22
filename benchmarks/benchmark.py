@@ -5,14 +5,14 @@ import json
 import random
 from collections import Counter
 from datetime import date, timedelta
-from pathlib import Path
 from contextlib import redirect_stdout
 from io import StringIO
 
 import audit
+from benchmarks import WORK
 from pc_analytics.behavior import ALERT, HIGH
 
-ROOT = Path(__file__).resolve().parents[1] / "behavior-results"
+ROOT = WORK / "behavior-results"
 SEEDS = [17, 43, 89]
 START = date(2026, 5, 1)
 HISTORY = 19
@@ -321,7 +321,7 @@ def write_report(s, rows):
 
 
 def main():
-    ROOT.mkdir(exist_ok=True)
+    ROOT.mkdir(parents=True, exist_ok=True)
     allrows = []
     runs = []
     for name in SUITES:

@@ -5,12 +5,13 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 
+from benchmarks import RESULTS
 from benchmarks.adaptive import datasets_for
 from benchmarks.download_redset import ROOT
 from benchmarks.validation import metrics
 from pc_analytics.behavior import bucket
 
-OUT = ROOT.parent / "docs/results/persistence"
+OUT = RESULTS / "persistence"
 METHODS = ("adaptive", "persistent")
 
 
@@ -125,7 +126,7 @@ def run(source):
 
 
 def main():
-    ROOT.mkdir(exist_ok=True)
+    ROOT.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
     sources = [
         f"{group}-{mode}"

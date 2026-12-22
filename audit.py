@@ -26,6 +26,11 @@ def metric(n, d, unit="% records"):
     )
 
 
+def vector_bytes(values):
+    """Normalize signed zero, including negative values that round to float32 zero."""
+    return pack(f"<{len(values)}f", *(0 if abs(x) <= 2**-150 else x for x in values))
+
+
 def run(
     records,
     events,
@@ -101,7 +106,7 @@ def run(
                 )
 
             if v is not None:
-                raw = pack(f"<{len(v)}f", *(x or 0 for x in v))
+                raw = vector_bytes(v)
                 eligible["vectors"] += 1
                 if not any(raw):
                     flag(
@@ -125,8 +130,8 @@ def run(
                         )
                     else:
                         seen[digest] = rid
-            visibility = m.get("visibility", m.get("access", m.get("public")))
-            if str(visibility).lower() in (
+            visibility = str(m.get("visibility", m.get("access", m.get("public")))).strip().lower()
+            if visibility in (
                 "public",
                 "true",
                 "private",
@@ -135,7 +140,7 @@ def run(
                 "restricted",
             ):
                 eligible["public_email"] += 1
-                if str(visibility).lower() in ("public", "true") and EMAIL.search(
+                if visibility in ("public", "true") and EMAIL.search(
                     json.dumps(m, ensure_ascii=False)
                 ):
                     flag(
@@ -146,9 +151,9 @@ def run(
                         "Public label and email-like text in metadata. Verify permissions and redact if needed.",
                     )
             expiry = m.get("expires_at", m.get("expiry_date"))
-            if expiry:
+            if expiry is not None and not isinstance(expiry, bool):
                 try:
-                    dt = parse_date(expiry).astimezone(timezone.utc).date()
+                    dt = parse_date(str(expiry).strip()).astimezone(timezone.utc).date()
                 except (ValueError, TypeError, OverflowError, OSError):
                     continue
                 eligible["expired"] += 1
@@ -167,7 +172,8 @@ def run(
         )
         # Only explicit retrieval events establish observed usage.
         reads = sum(
-            x["op"] in ("query", "search", "fetch", "read", "get", "retrieve")
+            x.get("status") != "failed"
+            and x["op"] in ("query", "search", "fetch", "read", "get", "retrieve")
             for x in logs[c]
         )
         unused = bool(events and data and not reads)
@@ -267,7 +273,10 @@ def report(folder):
         lines.append(f"\n{c}   /   {x['records']} records   /   {x['events']} events")
         for k, m in x["metrics"].items():
             val = "N/A" if m["value"] is None else (str(m["value"]) + " " + m["unit"])
-            lines.append(f"  {k:20} {val} ({m['count']} of {m['denominator']})")
+            counts = f" ({m['count']} of {m['denominator']})"
+            if k == "no_reads":
+                counts = f" ({m['denominator']} collection events)"
+            lines.append(f"  {k:20} {val}{counts}")
     alerts = {}
     for f in issues:
         if f["check"] == "activity_shift":
@@ -429,7 +438,7 @@ def main(argv=None):
         valid = []
         for record in records:
             values = record["v"]
-            if not any(pack(f"<{len(values)}f", *(x or 0 for x in values))):
+            if not any(vector_bytes(values)):
                 quarantined.append(record)
             else:
                 valid.append(record)
@@ -450,7 +459,7 @@ def main(argv=None):
         )
     source["input_dimensions"] = dimensions
     source["vector_coverage"] = {
-        "vectors": len(vector_records),
+        "vectors": sum(r.get("v") is not None for r in records),
         "records": len(records),
     }
     findings, score = run(
@@ -458,7 +467,7 @@ def main(argv=None):
         events,
         args.as_of,
         str(args.eval_from) if args.eval_from else None,
-        source.get("namespaces", {}),
+        set(source.get("namespaces", {})) | {r["c"] for r in quarantined},
         args.detector,
         args.utc_offset,
     )
@@ -491,9 +500,7 @@ def main(argv=None):
                 )
             )
         for c, rows in bucket(quarantined, "c").items():
-            entry = score["collections"].setdefault(
-                c, dict(records=0, events=0, metrics={})
-            )
+            entry = score["collections"][c]
             entry["metrics"]["zero_vector"] = metric(
                 len(rows),
                 len(rows) + entry["records"],

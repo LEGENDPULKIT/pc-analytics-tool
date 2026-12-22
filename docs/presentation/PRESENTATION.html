@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PineScope — Presentation Deck</title>
+<style>
+:root{
+  --bg:#0b1718;
+  --slide:#ffffff;
+  --dark:#112324;
+  --accent:#07886c;
+  --mint:#8cf0ba;
+  --accent-soft:#e4f7f1;
+  --ink:#122022;
+  --muted:#526669;
+  --line:#dbe5e4;
+  --high:#d9483b;
+  --high-bg:#fdeceb;
+  --med:#b87400;
+  --med-bg:#fff4db;
+  --low:#2f5596;
+  --low-bg:#eaf1fc;
+  --beh:#4338ca;
+  --beh-bg:#eef0ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink)}
+body{display:flex;flex-direction:column;overflow:hidden}
+/* Stage */
+.stage{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px 24px 12px;
+  min-height:0;
+}
+.slide{
+  display:none;
+  width:min(1180px,100%);
+  height:min(664px,calc(100vh - 88px));
+  background:var(--slide);
+  border-radius:18px;
+  box-shadow:0 24px 70px rgba(0,0,0,.45);
+  padding:38px 46px 34px;
+  flex-direction:column;
+  position:relative;
+  overflow:hidden;
+}
+.slide.active{display:flex}
+.slide.title-slide{
+  background:linear-gradient(135deg,#0f2021 0%,#143a38 58%,#076c55 100%);
+  color:#fff;
+  justify-content:center;
+}
+.slide-num{
+  position:absolute;
+  top:24px;
+  right:32px;
+  font-size:.78rem;
+  font-weight:700;
+  color:var(--muted);
+  letter-spacing:.05em;
+}
+.title-slide .slide-num{color:rgba(255,255,255,.5)}
+.kicker{
+  font-size:.76rem;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.1em;
+  color:var(--accent);
+  margin-bottom:6px;
+}
+.title-slide .kicker{color:var(--mint)}
+h1{margin:8px 0 14px;font-size:3.1rem;line-height:1.08;letter-spacing:-.035em}
+h2{margin:0 0 18px;font-size:2rem;line-height:1.15;letter-spacing:-.025em;color:var(--ink)}
+h3{margin:0 0 8px;font-size:1.08rem;color:var(--ink)}
+.sub{font-size:1.22rem;color:#d6ebe6;max-width:44ch;line-height:1.5;margin:0}
+.content{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:16px}
+ul.pts{margin:0;padding-left:20px;display:grid;gap:10px;font-size:1.04rem;line-height:1.42}
+ul.pts.sm{font-size:.93rem;gap:7px}
+ul.pts li::marker{color:var(--accent)}
+.cols-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
+.cols-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:stretch}
+.cols-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:stretch}
+.box{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:18px 20px;
+  background:#f8fbfb;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.box.dark{background:var(--dark);color:#e8f5f2;border-color:transparent}
+.box.dark h3,.box.dark b{color:var(--mint)}
+.box.soft{background:var(--accent-soft);border-color:#b7e5d7}
+.box.high{background:var(--high-bg);border-color:#f3bbb5}
+.box.med{background:var(--med-bg);border-color:#f1d392}
+.box.beh{background:var(--beh-bg);border-color:#c9ceff}
+.big{font-size:2.4rem;font-weight:800;line-height:1;letter-spacing:-.03em;color:var(--accent)}
+.box.high .big{color:var(--high)}
+.box.med .big{color:var(--med)}
+.box.beh .big{color:var(--beh)}
+.box.dark .big{color:var(--mint)}
+.label{font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tag{
+  display:inline-block;
+  padding:2px 9px;
+  border-radius:999px;
+  font-size:.7rem;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+  width:fit-content;
+}
+.tag.high{background:var(--high-bg);color:var(--high)}
+.tag.med{background:var(--med-bg);color:var(--med)}
+.tag.low{background:var(--low-bg);color:var(--low)}
+.tag.ok{background:#e1f7ec;color:#087443}
+.tag.beh{background:var(--beh-bg);color:var(--beh)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{background:#edf5f3;color:var(--ink);text-align:left;padding:9px 11px;border-bottom:2px solid var(--line);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
+td{padding:9px 11px;border-bottom:1px solid #e7efef;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+code{font-family:Consolas,"Cascadia Code",monospace;background:#ebf2f1;color:#0c4d3f;padding:1px 6px;border-radius:5px;font-size:.86em;font-weight:600}
+.title-meta{
+  display:flex;flex-wrap:wrap;gap:12px;margin-top:34px;font-size:.9rem;color:#c7e0db;
+}
+.title-meta span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);padding:7px 14px;border-radius:999px}
+.foot-note{font-size:.78rem;color:var(--muted);margin-top:auto;padding-top:10px;border-top:1px solid #edf2f2;display:flex;justify-content:space-between;gap:12px}
+.svg-box{background:#f9fcfb;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;align-items:center;justify-content:center}
+.svg-box svg{max-width:100%;height:auto;display:block}
+.flow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.node{padding:10px 14px;border-radius:10px;font-weight:700;font-size:.92rem;text-align:center;flex:1;min-width:120px}
+.arrow{color:var(--muted);font-weight:800;font-size:1.1rem}
+/* Controls bar */
+.controls{
+  height:56px;
+  background:#0f1f20;
+  border-top:1px solid rgba(255,255,255,.08);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 24px;
+  gap:16px;
+  color:#cce0dc;
+  font-size:.84rem;
+}
+.progress{flex:1;height:5px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;max-width:420px}
+.progress i{display:block;height:100%;background:var(--mint);transition:width .2s}
+.btns{display:flex;gap:8px;align-items:center}
+button.ctrl{
+  background:rgba(255,255,255,.1);
+  color:#fff;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:8px;
+  padding:7px 14px;
+  font-size:.82rem;
+  font-weight:600;
+  cursor:pointer;
+}
+button.ctrl:hover:not(:disabled){background:rgba(140,240,186,.22)}
+button.ctrl:disabled{opacity:.35;cursor:default}
+@media print{
+  body{overflow:visible;background:#fff;height:auto}
+  .controls{display:none}
+  .stage{display:block;padding:0}
+  .slide{display:flex!important;width:100%;height:190mm;page-break-after:always;box-shadow:none;border-radius:0;border:1px solid #e5eceb;margin:0}
+  @page{size:landscape;margin:8mm}
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+
+  <!-- SLIDE 1: TITLE -->
+  <section class="slide title-slide active">
+    <span class="slide-num">01 / 12</span>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+      <svg width="38" height="40" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+        <path fill="#8CF0BA" d="M17 1 32 10 17 19 2 10Z"/>
+        <path stroke="#8CF0BA" stroke-width="3.4" stroke-linejoin="round" d="m2 17 15 9 15-9M2 24l15 9 15-9"/>
+      </svg>
+      <span class="kicker" style="margin:0;font-size:.9rem">PineScope · Team B Assessment</span>
+    </div>
+    <h1>PC Analytics Tool<br>for Pinecone</h1>
+    <p class="sub">Read-only data quality, governance, and behavioral query analytics — turning silent vector database risks into traceable owner evidence.</p>
+    <div class="title-meta">
+      <span><strong>Database:</strong> Pinecone Starter</span>
+      <span><strong>Team:</strong> Pulkit &amp; Faizan (~16 person-hrs)</span>
+      <span><strong>Default Mode:</strong> Read-only · Review-only</span>
+      <span><strong>Tip:</strong> Use ← / → arrow keys</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: WHY THIS MATTERS -->
+  <section class="slide">
+    <span class="slide-num">02 / 12</span>
+    <div class="kicker">The Problem</div>
+    <h2>Why Vector Databases Fail Silently</h2>
+    <div class="content">
+      <div class="cols-2">
+        <div class="box high">
+          <span class="tag high">Silent Data Risk</span>
+          <h3>Bad embeddings throw no errors</h3>
+          <ul class="pts sm">
+            <li>Zero vectors &amp; exact duplicates quietly degrade search quality</li>
+            <li>Expired or publicly labelled emails sit next to vectors</li>
+          </ul>
+        </div>
+        <div class="box beh">
+          <span class="tag beh">Hidden Access Risk</span>
+          <h3>Apps hide the real user</h3>
+          <ul class="pts sm">
+            <li>Traffic flows through shared services (<code>search-api</code>)</li>
+            <li>Built-in monitoring tracks latency/RAM — not <em>who saw what</em></li>
+            <li>Managed Pinecone hides internal query plans (no <code>EXPLAIN ANALYZE</code> like pgvector)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="box dark" style="padding:16px 22px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap">
+          <div>
+            <div class="kicker" style="color:#8cf0ba;margin:0">Our Goal</div>
+            <div style="font-size:1.15rem;font-weight:700">Inspect stored data + application logs → produce evidence a human owner can verify.</div>
+          </div>
+          <span class="tag ok" style="font-size:.76rem">Never blocks · Never deletes</span>
+        </div>
+      </div>
+    </div>
+    <div class="foot-note"><span>Read-only by default · Zero writes in scan, query analyzer &amp; live monitor</span><span>PineScope</span></div>
+  </section>
+
+  <!-- SLIDE 3: DATABASE & SCOPE -->
+  <section class="slide">
+    <span class="slide-num">03 / 12</span>
+    <div class="kicker">Data &amp; Scope</div>
+    <h2>What Lives in Pinecone — 3 Namespaces, 98 Records</h2>
+    <div class="content">
+      <div class="cols-3">
+        <div class="box high">
+          <div class="label">Namespace 1</div>
+          <div class="big">58</div>
+          <h3><code>help</code> <small style="color:var(--muted);font-weight:500">(60 local)</small></h3>
+          <ul class="pts sm">
+            <li>2 zero vectors (kept local)</li>
+            <li>2 exact duplicates (<code>r030</code>, <code>r031</code>)</li>
+            <li>2 public emails · 2 expired</li>
+          </ul>
+        </div>
+        <div class="box soft">
+          <div class="label">Namespace 2</div>
+          <div class="big">30</div>
+          <h3><code>billing</code></h3>
+          <ul class="pts sm">
+            <li>Clean private docs</li>
+            <li>Used for <code>sam</code> 2 AM spike</li>
+            <li>Allowed room for <code>limited</code></li>
+          </ul>
+        </div>
+        <div class="box">
+          <div class="label">Namespace 3</div>
+          <div class="big" style="color:var(--low)">10</div>
+          <h3><code>archive</code></h3>
+          <ul class="pts sm">
+            <li>Clean private docs</li>
+            <li><strong>0 reads</strong> in sample log</li>
+            <li>Triggers <code>no_reads</code> check</li>
+          </ul>
+        </div>
+      </div>
+      <div class="cols-3" style="margin-top:4px">
+        <div class="box" style="padding:12px 16px"><span class="tag ok">Data Quality</span><small>Zero &amp; duplicate vectors</small></div>
+        <div class="box" style="padding:12px 16px"><span class="tag med">Governance</span><small>Public emails &amp; expired docs</small></div>
+        <div class="box" style="padding:12px 16px"><span class="tag beh">Usage &amp; Behavior</span><small>Unused rooms &amp; actor spikes</small></div>
+      </div>
+      <div class="box dark" style="padding:11px 16px;font-size:.86rem;line-height:1.45">
+        <strong>Real public data tested offline (Amazon Redset, CC BY-NC 4.0):</strong> 20 AWS Redshift instance logs (~1.6M real SQL queries, never uploaded to Pinecone). No confirmed attack labels — used to measure alert burden and controlled volume/plateau sensitivity.
+      </div>
+    </div>
+    <div class="foot-note"><span>A unique <code>audit-&lt;run-id&gt;-*</code> prefix isolates fresh uploads on Pinecone Starter</span><span>4D document index</span></div>
+  </section>
+
+  <!-- SLIDE 4: ARCHITECTURE -->
+  <section class="slide">
+    <span class="slide-num">04 / 12</span>
+    <div class="kicker">Architecture</div>
+    <h2>Two Connected Workflows on One Core Engine</h2>
+    <div class="content">
+      <div class="svg-box" style="padding:18px">
+        <svg viewBox="0 0 920 340" width="920" height="340" role="img" aria-label="Batch Audit and Live Query architecture">
+          <defs>
+            <marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#07886c"/>
+            </marker>
+            <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#4338ca"/>
+            </marker>
+          </defs>
+          <!-- Batch lane -->
+          <rect x="12" y="14" width="896" height="156" rx="14" fill="#eef9f5" stroke="#bfe5d7"/>
+          <text x="30" y="38" font-size="12" font-weight="800" fill="#05624d">1 · BATCH AUDIT (STORED DATA + PAST LOGS)</text>
+          <rect x="30" y="58" width="142" height="86" rx="10" fill="#fff" stroke="#7fb7a9" stroke-width="1.5"/>
+          <text x="101" y="92" text-anchor="middle" font-size="13" font-weight="700" fill="#122022">Pinecone / Files</text>
+          <text x="101" y="112" text-anchor="middle" font-size="11" fill="#526669">scan.py · loader.py</text>
+          <text x="101" y="128" text-anchor="middle" font-size="10.5" fill="#526669">CSV · JSONL · Parquet</text>
+
+          <rect x="214" y="58" width="160" height="86" rx="10" fill="#fff" stroke="#07886c" stroke-width="1.8"/>
+          <text x="294" y="92" text-anchor="middle" font-size="13" font-weight="700" fill="#05624d">6 Core Checks</text>
+          <text x="294" y="112" text-anchor="middle" font-size="11" fill="#526669">audit.py</text>
+          <text x="294" y="128" text-anchor="middle" font-size="10.5" fill="#526669">zero · dup · email · exp</text>
+
+          <rect x="416" y="58" width="166" height="86" rx="10" fill="#fff" stroke="#4338ca" stroke-width="1.8"/>
+          <text x="499" y="92" text-anchor="middle" font-size="13" font-weight="700" fill="#3730a3">Behavior Engine</text>
+          <text x="499" y="112" text-anchor="middle" font-size="11" fill="#526669">behavior.py · explain.py</text>
+          <text x="499" y="128" text-anchor="middle" font-size="10.5" fill="#526669">self · peer · 3-day plateau</text>
+
+          <rect x="624" y="58" width="132" height="86" rx="10" fill="#112324"/>
+          <text x="690" y="88" text-anchor="middle" font-size="12" font-weight="700" fill="#8cf0ba">Outputs</text>
+          <text x="690" y="108" text-anchor="middle" font-size="11" fill="#e6f2ef">findings.jsonl</text>
+          <text x="690" y="124" text-anchor="middle" font-size="11" fill="#e6f2ef">scorecard.json</text>
+          <text x="690" y="139" text-anchor="middle" font-size="11" fill="#e6f2ef">report.txt</text>
+
+          <rect x="794" y="58" width="96" height="86" rx="10" fill="#07886c"/>
+          <text x="842" y="96" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">PineScope</text>
+          <text x="842" y="114" text-anchor="middle" font-size="10.5" fill="#dcf7ef">9 UI views</text>
+          <text x="842" y="129" text-anchor="middle" font-size="10.5" fill="#dcf7ef">+ Graph</text>
+
+          <line x1="172" y1="101" x2="212" y2="101" stroke="#07886c" stroke-width="2" marker-end="url(#a1)"/>
+          <line x1="374" y1="101" x2="414" y2="101" stroke="#07886c" stroke-width="2" marker-end="url(#a1)"/>
+          <line x1="582" y1="101" x2="622" y2="101" stroke="#07886c" stroke-width="2" marker-end="url(#a1)"/>
+          <line x1="756" y1="101" x2="792" y2="101" stroke="#07886c" stroke-width="2" marker-end="url(#a1)"/>
+
+          <!-- Live lane -->
+          <rect x="12" y="190" width="896" height="136" rx="14" fill="#f3f4ff" stroke="#cfd3fa"/>
+          <text x="30" y="214" font-size="12" font-weight="800" fill="#3730a3">2 · LIVE MONITOR (CHECKS EACH SEARCH AS IT HAPPENS)</text>
+          <rect x="30" y="232" width="166" height="76" rx="10" fill="#fff" stroke="#6366f1" stroke-width="1.5"/>
+          <text x="113" y="262" text-anchor="middle" font-size="12.5" font-weight="700" fill="#122022">1. App Sends Search</text>
+          <text x="113" y="280" text-anchor="middle" font-size="10.5" fill="#526669">Catalog Demo calls</text>
+          <text x="113" y="294" text-anchor="middle" font-size="10.5" fill="#526669">POST /api/v1/search</text>
+
+          <rect x="234" y="232" width="176" height="76" rx="10" fill="#fff" stroke="#4338ca" stroke-width="1.8"/>
+          <text x="322" y="262" text-anchor="middle" font-size="12.5" font-weight="700" fill="#3730a3">2. Local Gateway</text>
+          <text x="322" y="280" text-anchor="middle" font-size="10.5" fill="#526669">Checks app token &amp;</text>
+          <text x="322" y="294" text-anchor="middle" font-size="10.5" fill="#526669">blocks duplicate retries</text>
+
+          <rect x="448" y="232" width="198" height="76" rx="10" fill="#fff" stroke="#4338ca" stroke-width="1.8"/>
+          <text x="547" y="262" text-anchor="middle" font-size="12.5" font-weight="700" fill="#3730a3">3. Search &amp; Review</text>
+          <text x="547" y="280" text-anchor="middle" font-size="10.5" fill="#526669">Runs Pinecone search +</text>
+          <text x="547" y="294" text-anchor="middle" font-size="10.5" fill="#526669">checks policy, size &amp; history</text>
+
+          <rect x="684" y="232" width="206" height="76" rx="10" fill="#112324"/>
+          <text x="787" y="262" text-anchor="middle" font-size="12" font-weight="700" fill="#8cf0ba">4. Live Dashboard Feed</text>
+          <text x="787" y="280" text-anchor="middle" font-size="10.5" fill="#d8e8e5">Updates instantly (no keys,</text>
+          <text x="787" y="294" text-anchor="middle" font-size="10.5" fill="#d8e8e5">vectors, or doc IDs saved)</text>
+
+          <line x1="196" y1="270" x2="232" y2="270" stroke="#4338ca" stroke-width="2" marker-end="url(#a2)"/>
+          <line x1="410" y1="270" x2="446" y2="270" stroke="#4338ca" stroke-width="2" marker-end="url(#a2)"/>
+          <line x1="646" y1="270" x2="682" y2="270" stroke="#4338ca" stroke-width="2" marker-end="url(#a2)"/>
+          <path d="M 499 232 L 499 148" stroke="#4338ca" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#a2)"/>
+          <text x="506" y="185" font-size="9.5" font-weight="600" fill="#3730a3">shares behavior engine</text>
+          <path d="M 842 232 L 842 148" stroke="#07886c" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#a1)"/>
+          <text x="836" y="185" text-anchor="end" font-size="9.5" font-weight="600" fill="#05624d">live push to UI</text>
+        </svg>
+      </div>
+    </div>
+    <div class="foot-note"><span>Auto-detects CSV/TSV/JSON(L)/Parquet schemas · Supports --auto-index for mixed vector dimensions</span><span>100% Python stdlib CLI</span></div>
+  </section>
+
+  <!-- SLIDE 5: 6 CORE CHECKS -->
+  <section class="slide">
+    <span class="slide-num">05 / 12</span>
+    <div class="kicker">Metrics Catalog · Part A</div>
+    <h2>The 6 Core Audit Checks</h2>
+    <div class="content">
+      <table>
+        <thead><tr><th>Check</th><th>Area</th><th>How It's Measured</th><th>Severity</th><th>Sample Rate (<code>help</code>)</th></tr></thead>
+        <tbody>
+          <tr><td><code>zero_vector</code></td><td>Data Quality</td><td>All float32 bytes are zero</td><td><span class="tag high">High · 0.99</span></td><td><code>3.333%</code> (2 of 60)</td></tr>
+          <tr><td><code>duplicate_vector</code></td><td>Data Quality</td><td>SHA-256 of nonzero float32 bytes (per collection)</td><td><span class="tag med">Med · 0.99</span></td><td><code>3.448%</code> (2 of 58)</td></tr>
+          <tr><td><code>public_email</code></td><td>Governance</td><td>Public label + email regex in metadata JSON</td><td><span class="tag high">High · 0.80</span></td><td><code>3.333%</code> (2 of 60)</td></tr>
+          <tr><td><code>expired</code></td><td>Governance</td><td>UTC <code>expires_at</code> strictly &lt; review date</td><td><span class="tag high">High · 0.99</span></td><td><code>3.333%</code> (2 of 60)</td></tr>
+          <tr><td><code>no_reads</code></td><td>Usage</td><td>Populated collection with 0 read ops in log</td><td><span class="tag low">Low · 0.55</span></td><td><code>archive</code> (0 reads)</td></tr>
+          <tr><td><code>activity_shift</code></td><td>Behavior</td><td>Self + peer + collection deviation + 3-day checks</td><td><span class="tag high">Med/High</span></td><td><code>billing</code> 10% (1 of 10)</td></tr>
+        </tbody>
+      </table>
+      <div class="cols-2">
+        <div class="box soft" style="padding:12px 16px"><small><strong>Honest denominators:</strong> Zero eligible observations report <code>N/A</code> (<code>null</code>), never <code>0%</code>.</small></div>
+        <div class="box" style="padding:12px 16px"><small><strong>Intentionally cut:</strong> Near-duplicates (need labelled pairs per model) &amp; mixed-model detection (dim ≠ model).</small></div>
+      </div>
+    </div>
+    <div class="foot-note"><span>Every metric specifies formula, unit, entity, baseline, threshold, 50k/50M cost &amp; doc links in docs/CATALOG.md</span><span>05</span></div>
+  </section>
+
+  <!-- SLIDE 6: BEHAVIORAL ENGINE + CHART -->
+  <section class="slide">
+    <span class="slide-num">06 / 12</span>
+    <div class="kicker">Behavioral Analytics · Benchmark Results</div>
+    <h2>How Each Detector Upgrade Improved Detection</h2>
+    <div class="content">
+      <div class="cols-2" style="align-items:center">
+        <div class="svg-box" style="flex-direction:column;gap:8px">
+          <div style="font-size:.82rem;font-weight:700;color:var(--ink)">16 Fresh Workloads (400 suspicious days)</div>
+          <svg viewBox="0 0 440 230" width="440" height="230" role="img" aria-label="Detector recall and false alarm chart">
+            <line x1="48" y1="185" x2="420" y2="185" stroke="#cbd8d6"/>
+            <line x1="48" y1="145" x2="420" y2="145" stroke="#ebf1f0" stroke-dasharray="3 3"/>
+            <line x1="48" y1="105" x2="420" y2="105" stroke="#ebf1f0" stroke-dasharray="3 3"/>
+            <line x1="48" y1="65" x2="420" y2="65" stroke="#ebf1f0" stroke-dasharray="3 3"/>
+            <line x1="48" y1="25" x2="420" y2="25" stroke="#ebf1f0" stroke-dasharray="3 3"/>
+            <text x="40" y="189" text-anchor="end" font-size="10" fill="#526669">0%</text>
+            <text x="40" y="149" text-anchor="end" font-size="10" fill="#526669">25%</text>
+            <text x="40" y="109" text-anchor="end" font-size="10" fill="#526669">50%</text>
+            <text x="40" y="69" text-anchor="end" font-size="10" fill="#526669">75%</text>
+            <text x="40" y="29" text-anchor="end" font-size="10" fill="#526669">100%</text>
+            <!-- Baseline: Recall 20.5%, Precision 43.6% -->
+            <rect x="74" y="152.2" width="32" height="32.8" rx="4" fill="#07886c"/>
+            <text x="90" y="146" text-anchor="middle" font-size="9.5" font-weight="700" fill="#07886c">20.5%</text>
+            <rect x="110" y="115.2" width="32" height="69.8" rx="4" fill="#4338ca"/>
+            <text x="126" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="#4338ca">43.6%</text>
+            <text x="108" y="203" text-anchor="middle" font-size="10.5" font-weight="700" fill="#122022">baseline</text>
+            <!-- Aggregate: Recall 19.3%, Precision 80.2% -->
+            <rect x="196" y="154.2" width="32" height="30.8" rx="4" fill="#07886c"/>
+            <text x="212" y="148" text-anchor="middle" font-size="9.5" font-weight="700" fill="#07886c">19.3%</text>
+            <rect x="232" y="56.7" width="32" height="128.3" rx="4" fill="#4338ca"/>
+            <text x="248" y="51" text-anchor="middle" font-size="9.5" font-weight="700" fill="#4338ca">80.2%</text>
+            <text x="230" y="203" text-anchor="middle" font-size="10.5" font-weight="700" fill="#122022">aggregate</text>
+            <!-- Trend: Recall 49.3%, Precision 73.8% -->
+            <rect x="318" y="106.2" width="32" height="78.8" rx="4" fill="#07886c"/>
+            <text x="334" y="100" text-anchor="middle" font-size="9.5" font-weight="700" fill="#07886c">49.3%</text>
+            <rect x="354" y="66.9" width="32" height="118.1" rx="4" fill="#4338ca"/>
+            <text x="370" y="61" text-anchor="middle" font-size="9.5" font-weight="700" fill="#4338ca">73.8%</text>
+            <text x="352" y="203" text-anchor="middle" font-size="10.5" font-weight="700" fill="#122022">trend</text>
+            <!-- Legend -->
+            <rect x="148" y="216" width="10" height="10" rx="2" fill="#07886c"/>
+            <text x="163" y="225" font-size="10" fill="#526669">Recall (caught)</text>
+            <rect x="256" y="216" width="10" height="10" rx="2" fill="#4338ca"/>
+            <text x="271" y="225" font-size="10" fill="#526669">Precision</text>
+          </svg>
+        </div>
+        <div style="display:grid;gap:12px">
+          <div class="box soft">
+            <div class="label">80 Workloads · Final Default Upgrade</div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+              <div><div class="big">55.5%</div><small><code>persistent</code> recall (1,110 / 2,000)</small></div>
+              <div style="text-align:right"><strong style="font-size:1.3rem;color:var(--accent)">+139 caught</strong><br><small>vs <code>adaptive</code> (971) · <strong>0 extra FP</strong> (332)</small></div>
+            </div>
+          </div>
+          <div class="box">
+            <h3>Key Takeaways</h3>
+            <ul class="pts sm">
+              <li><strong>No double-counting:</strong> <code>aggregate</code> cut false alarms <strong>106 → 19</strong></li>
+              <li><strong>Plateau rule:</strong> <code>persistent</code> caught <strong>3.8×</strong> more plateau days (45 → 171)</li>
+              <li><strong>Return counts matter:</strong> hiding them lost <strong>50 catches</strong> (197 → 147)</li>
+              <li><strong>Real Redset (125 pairs):</strong> plateau recall <strong>19.2% → 62.4%</strong>, 0 extra control alerts</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="foot-note"><span>Frozen chronological 70/30 split · Median + MAD z-score · Never tuned to one log</span><span>06</span></div>
+  </section>
+
+  <!-- SLIDE 7: REAL EXAMPLES + GRAPH -->
+  <section class="slide">
+    <span class="slide-num">07 / 12</span>
+    <div class="kicker">Visual Investigation</div>
+    <h2>Relationships Graph &amp; Real Caught Examples</h2>
+    <div class="content">
+      <div class="box high" style="padding:18px 22px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h3 style="margin:0">Example 1 · Sudden Spike (<code>user:sam</code> · March 9)</h3>
+          <span class="tag high">Score 15.1 / 6</span>
+        </div>
+        <div class="flow">
+          <div class="node" style="background:#fff;border:1.5px solid #f0aca5">End user<br><code>sam</code></div>
+          <span class="arrow">→</span>
+          <div class="node" style="background:#fff;border:1.5px solid #f0aca5">Caller<br><code>search-api</code></div>
+          <span class="arrow">→</span>
+          <div class="node" style="background:#d9483b;color:#fff"><code>fetch × 12</code><br>02:00 UTC · 1,200 rows</div>
+          <span class="arrow">→</span>
+          <div class="node" style="background:#fff;border:1.5px solid #f0aca5">Collection<br><code>billing</code></div>
+        </div>
+        <small style="margin-top:8px;color:#6e2c25">Self = 16 (+9 returned 120× median, +2 hour, +3 unseen collection, +2 op shift) · Peer = 13 → <strong>0.7×16 + 0.3×13 = 15.1</strong></small>
+      </div>
+      <div class="cols-2" style="align-items:center">
+        <div class="box beh" style="padding:16px 20px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 style="margin:0">Example 2 · 3-Day Plateau (<code>report-worker</code>)</h3>
+            <span class="tag beh">Score 6.5 / 6</span>
+          </div>
+          <p style="font-size:.88rem;margin:4px 0 0">Normal: <strong>16 req/day</strong>. March 8–10: <strong>28, 29, 28 req/day</strong>. Daily score alone was only <code>2.42</code> — caught on day 3 by <code>persistent</code> mode.</p>
+        </div>
+        <div class="svg-box" style="padding:10px 14px">
+          <svg viewBox="0 0 360 128" width="360" height="128" role="img" aria-label="report-worker 3-day plateau bar chart">
+            <line x1="20" y1="100" x2="340" y2="100" stroke="#cbd8d6"/>
+            <line x1="20" y1="60" x2="340" y2="60" stroke="#07886c" stroke-dasharray="4 3" stroke-width="1.5"/>
+            <text x="338" y="54" text-anchor="end" font-size="9.5" font-weight="700" fill="#07886c">Median: 16</text>
+            <rect x="42" y="60" width="36" height="40" rx="4" fill="#9bc9be"/><text x="60" y="116" text-anchor="middle" font-size="9.5" fill="#526669">Mar 6</text><text x="60" y="54" text-anchor="middle" font-size="9.5" fill="#526669">16</text>
+            <rect x="94" y="60" width="36" height="40" rx="4" fill="#9bc9be"/><text x="112" y="116" text-anchor="middle" font-size="9.5" fill="#526669">Mar 7</text><text x="112" y="54" text-anchor="middle" font-size="9.5" fill="#526669">16</text>
+            <rect x="158" y="30" width="36" height="70" rx="4" fill="#f2b74d"/><text x="176" y="116" text-anchor="middle" font-size="9.5" fill="#526669">Mar 8</text><text x="176" y="24" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9c6500">28</text>
+            <rect x="210" y="27.5" width="36" height="72.5" rx="4" fill="#f2b74d"/><text x="228" y="116" text-anchor="middle" font-size="9.5" fill="#526669">Mar 9</text><text x="228" y="22" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9c6500">29</text>
+            <rect x="262" y="30" width="36" height="70" rx="4" fill="#d9483b"/><text x="280" y="116" text-anchor="middle" font-size="9.5" font-weight="700" fill="#d9483b">Mar 10 ★</text><text x="280" y="24" text-anchor="middle" font-size="9.5" font-weight="700" fill="#d9483b">28</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div class="foot-note"><span>Graph visualizes scored paths (6 per page) · Risk computed by behavior.py, not a GNN</span><span>07</span></div>
+  </section>
+
+  <!-- SLIDE 8: LIVE DEMO 4 CASES -->
+  <section class="slide">
+    <span class="slide-num">08 / 12</span>
+    <div class="kicker">Live Middleware Demo · Catalog Demo → PineScope</div>
+    <h2>4 Controlled Live Searches — Same Vector, Different Rules</h2>
+    <div class="content">
+      <div class="cols-4">
+        <div class="box soft">
+          <span class="tag ok">No Flag</span>
+          <h3><code>control</code></h3>
+          <div class="big">5 / 5</div>
+          <small>Normal: 5/day<br>Allowed: <code>help</code> ✅<br>Risk: <strong>0 / 6</strong></small>
+        </div>
+        <div class="box med">
+          <span class="tag med">Medium</span>
+          <h3><code>wide</code></h3>
+          <div class="big">50 / 50</div>
+          <small>Normal: 50/day<br><strong>Unfiltered ≥ 50</strong><br>Rule: Broad query</small>
+        </div>
+        <div class="box high">
+          <span class="tag high">High</span>
+          <h3><code>limited</code></h3>
+          <div class="big">5 / 5</div>
+          <small>Allowed: <code>billing</code><br>Asked: <code>help</code> ❌<br>Rule: Policy violation</small>
+        </div>
+        <div class="box beh">
+          <span class="tag beh">High</span>
+          <h3><code>volume</code></h3>
+          <div class="big">40 / 40</div>
+          <small>Normal: <strong>2/day</strong><br><strong>20× jump</strong> (&lt; 50!)<br>Risk: <strong>6.549 / 6</strong></small>
+        </div>
+      </div>
+      <div class="box dark" style="padding:14px 20px">
+        <div style="display:flex;justify-content:space-around;text-align:center;flex-wrap:wrap;gap:12px">
+          <div><div class="big" style="font-size:1.7rem">3 TP · 1 TN</div><small>0 FP · 0 FN (scripted batch)</small></div>
+          <div><div class="big" style="font-size:1.7rem">1 RU / search</div><small>4 RU total for live batch</small></div>
+          <div><div class="big" style="font-size:1.7rem">SSE Live</div><small>Zero manual refresh</small></div>
+          <div><div class="big" style="font-size:1.7rem">Sanitized</div><small>Keys, vectors &amp; IDs stripped</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="foot-note"><span>Verified live against Pinecone · Also supports Idempotency-Key (HTTP 409) &amp; Query analyzer dropdown</span><span>08</span></div>
+  </section>
+
+  <!-- SLIDE 9: VALIDATION & RU COST -->
+  <section class="slide">
+    <span class="slide-num">09 / 12</span>
+    <div class="kicker">Verification &amp; Cost Model</div>
+    <h2>Proven Results &amp; Pinecone Read Unit (RU) Scaling</h2>
+    <div class="content">
+      <div class="cols-2" style="align-items:stretch">
+        <div class="box" style="justify-content:space-between">
+          <h3>Verification Summary</h3>
+          <div class="cols-2" style="gap:10px">
+            <div class="box soft" style="padding:12px"><div class="big" style="font-size:1.9rem">10 / 10</div><small><code>demo.py</code> planted caught · 0 missed · 0 false alarms</small></div>
+            <div class="box soft" style="padding:12px"><div class="big" style="font-size:1.9rem">53 / 53</div><small>Offline unit tests passing in 4.8s</small></div>
+          </div>
+          <ul class="pts sm" style="margin-top:6px">
+            <li><strong>Live 8D freight upload:</strong> auto-created <code>pc-audit-d8</code>, kept 1 zero local, fetched 269 in <strong>27 RU</strong> — matched offline audit 100%.</li>
+            <li><strong>Formula:</strong> List = <code>1 RU</code>/call · Fetch = <code>max(1, ceil(n/10)) RU</code>.</li>
+          </ul>
+        </div>
+        <div class="svg-box" style="flex-direction:column;gap:8px">
+          <div style="font-size:.82rem;font-weight:700;color:var(--ink)">Full Scan Cost vs Pinecone Starter Monthly Cap (log scale)</div>
+          <svg viewBox="0 0 420 205" width="420" height="205" role="img" aria-label="Read Unit scaling chart">
+            <line x1="120" y1="22" x2="120" y2="178" stroke="#cbd8d6"/>
+            <!-- 98 records: 13 RU -->
+            <text x="112" y="49" text-anchor="end" font-size="11" font-weight="600" fill="#122022">98 records</text>
+            <rect x="120" y="34" width="46" height="24" rx="4" fill="#07886c"/>
+            <text x="174" y="50" font-size="10.5" font-weight="700" fill="#05624d">13 RU (live sample)</text>
+            <!-- 50K records: 5,500 RU -->
+            <text x="112" y="88" text-anchor="end" font-size="11" font-weight="600" fill="#122022">50,000</text>
+            <rect x="120" y="73" width="150" height="24" rx="4" fill="#07886c"/>
+            <text x="278" y="89" font-size="10.5" font-weight="700" fill="#05624d">5,500 RU ✓</text>
+            <!-- Starter Cap: 1,000,000 RU -->
+            <text x="112" y="127" text-anchor="end" font-size="11" font-weight="700" fill="#b87400">Starter Cap</text>
+            <rect x="120" y="112" width="240" height="24" rx="4" fill="#f2b74d"/>
+            <text x="366" y="128" font-size="10" font-weight="700" fill="#9c6500">1M/mo</text>
+            <!-- 50M records: 5,500,000 RU -->
+            <text x="112" y="166" text-anchor="end" font-size="11" font-weight="600" fill="#d9483b">50,000,000</text>
+            <rect x="120" y="151" width="270" height="24" rx="4" fill="#d9483b"/>
+            <text x="128" y="167" font-size="10.5" font-weight="700" fill="#fff">5.5M RU — exceeds Starter (needs partitioned export)</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div class="foot-note"><span>Local mode = 0 RU · Default scan guard = 100 MB decoded JSON</span><span>09</span></div>
+  </section>
+
+  <!-- SLIDE 10: DELIVERABLES -->
+  <section class="slide">
+    <span class="slide-num">10 / 12</span>
+    <div class="kicker">Required Outputs &amp; Deliverables</div>
+    <h2>Everything Traceable &amp; Ready to Compare</h2>
+    <div class="content">
+      <div class="cols-3">
+        <div class="box dark">
+          <div class="label" style="color:#8cf0ba">Output 1</div>
+          <h3><code>findings.jsonl</code></h3>
+          <p style="font-size:.86rem;margin:0;color:#d6ebe6">1 line per alarm with all <strong>11 required fields</strong>: <code>finding_id</code>, <code>area</code>, <code>check</code>, <code>entity_type</code>, <code>entity_id</code>, <code>observed</code>, <code>expected</code>, <code>severity</code>, <code>confidence</code>, <code>evidence</code>, <code>explanation</code>.</p>
+        </div>
+        <div class="box dark">
+          <div class="label" style="color:#8cf0ba">Output 2</div>
+          <h3><code>scorecard.json</code></h3>
+          <p style="font-size:.86rem;margin:0;color:#d6ebe6">Per-collection counts, metric rates with exact denominators, ranked <code>actor_risk</code> list, frozen baselines, RU &amp; dimension metadata.</p>
+        </div>
+        <div class="box dark">
+          <div class="label" style="color:#8cf0ba">Output 3</div>
+          <h3><code>report.txt</code></h3>
+          <p style="font-size:.86rem;margin:0;color:#d6ebe6">Readable owner report built <strong>strictly from</strong> the two files above — every summary line traces back to raw evidence.</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Assessment Item</th><th>File / Location</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Code + README (≤ 5 setup commands)</td><td><code>audit.py</code>, <code>pc_analytics/</code>, <code>dashboard.py</code>, <code>README.md</code></td><td><span class="tag ok">Done</span></td></tr>
+          <tr><td>Part A: Metrics Catalog (specs + cost + exclusions)</td><td><code>docs/CATALOG.md</code></td><td><span class="tag ok">Done</span></td></tr>
+          <tr><td>Part B: Outputs + Own Test Validation</td><td><code>sample-output/</code> (regenerated w/ <code>persistent</code>)</td><td><span class="tag ok">Done</span></td></tr>
+          <tr><td>Part C: Multi-DB Roadmap (≤ 2 pages)</td><td><code>docs/ROADMAP.md</code></td><td><span class="tag ok">Done</span></td></tr>
+          <tr><td>Decision Log + AI note (≤ 1 page)</td><td><code>docs/DECISIONS.md</code></td><td><span class="tag ok">Done</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="foot-note"><span>Note: sample-output/ is gitignored — attach the generated files directly when submitting</span><span>10</span></div>
+  </section>
+
+  <!-- SLIDE 11: ROADMAP -->
+  <section class="slide">
+    <span class="slide-num">11 / 12</span>
+    <div class="kicker">Part C · Portability Roadmap</div>
+    <h2>One Analyzer, Five Vector Databases</h2>
+    <div class="content">
+      <div class="box soft" style="padding:14px 20px">
+        <div class="flow">
+          <div class="node" style="background:#fff;border:1.5px solid #07886c"><code>inventory(scope)</code></div>
+          <div class="node" style="background:#fff;border:1.5px solid #07886c"><code>scan(scope, cursor)</code></div>
+          <div class="node" style="background:#fff;border:1.5px solid #07886c"><code>events(start, end)</code></div>
+          <div class="node" style="background:#fff;border:1.5px solid #07886c"><code>usage(scope, window)</code></div>
+        </div>
+        <small style="text-align:center;color:#05624d;margin-top:6px">All <strong>6 core checks are 100% portable</strong> — DB-native counters (Pinecone RU, Postgres plans) stay separate from risk scores.</small>
+      </div>
+      <table>
+        <thead><tr><th>Database</th><th>How Records Are Read</th><th>Native Query / Access Logging</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Pinecone Starter</strong> <span class="tag ok">Built</span></td><td>Namespaces → list IDs → fetch</td><td>No Enterprise audit log on Starter → app/gateway events</td></tr>
+          <tr><td><strong>PostgreSQL + pgvector</strong> (Team A)</td><td>Keyset pagination by unique ID</td><td><code>log_statement</code>, <code>pg_stat_statements</code> + app user logs</td></tr>
+          <tr><td><strong>Qdrant</strong></td><td>Scroll points API with offset</td><td>Audit logging (v1.17+, off by default) + client counts</td></tr>
+          <tr><td><strong>Milvus</strong></td><td><code>QueryIterator</code> per partition</td><td>Proxy access logs (off by default) + SDK response count</td></tr>
+          <tr><td><strong>Weaviate</strong></td><td>Iterate objects per tenant</td><td>RBAC audit logs &amp; slow-query logs + app instrumentation</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="foot-note"><span>Backed by verified official documentation links in docs/ROADMAP.md</span><span>11</span></div>
+  </section>
+
+  <!-- SLIDE 12: DECISIONS, LIMITS & Q&A -->
+  <section class="slide">
+    <span class="slide-num">12 / 12</span>
+    <div class="kicker">Honest Wrap-Up</div>
+    <h2>Key Decisions, Limitations &amp; Demo Commands</h2>
+    <div class="content">
+      <div class="cols-2">
+        <div class="box">
+          <h3>Where AI Got Things Wrong (We Fixed)</h3>
+          <ul class="pts sm">
+            <li>Confused <strong>response byte size</strong> with Pinecone fetch RU → verified official billing formula.</li>
+            <li>Flagged <strong>6 req/day vs median 4</strong> → added <code>√median</code> noise floor &amp; retested on 16 unseen workloads.</li>
+          </ul>
+          <h3 style="margin-top:10px">Honest Limitations</h3>
+          <ul class="pts sm">
+            <li>Direct Pinecone console traffic bypasses the gateway.</li>
+            <li>No internal SQL-style <code>EXPLAIN ANALYZE</code> query plans.</li>
+            <li>In-memory single-user demo (loopback <code>127.0.0.1</code>).</li>
+          </ul>
+        </div>
+        <div class="box dark" style="justify-content:center;gap:14px">
+          <div class="kicker" style="color:#8cf0ba;margin:0">3 Commands to Reproduce Everything</div>
+          <div><code style="background:rgba(255,255,255,.12);color:#8cf0ba;font-size:.95rem;padding:6px 10px">python demo.py</code><div style="font-size:.8rem;color:#b8d4ce;margin-top:4px">Offline batch audit + 10/10 validation</div></div>
+          <div><code style="background:rgba(255,255,255,.12);color:#8cf0ba;font-size:.95rem;padding:6px 10px">python dashboard.py</code><div style="font-size:.8rem;color:#b8d4ce;margin-top:4px">PineScope UI at 127.0.0.1:8765</div></div>
+          <div><code style="background:rgba(255,255,255,.12);color:#8cf0ba;font-size:.95rem;padding:6px 10px">python -m examples.catalog_demo</code><div style="font-size:.8rem;color:#b8d4ce;margin-top:4px">Set PINESCOPE_TOKEN and DEMO_NAMESPACE first. Open 127.0.0.1:8768.</div></div>
+          <div style="font-size:1.3rem;font-weight:800;color:#fff;margin-top:6px">Questions? Let's run your files live!</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot-note"><span>Team B: Pulkit &amp; Faizan · Risk scores are review priorities, not proof of abuse.</span><span>12 / 12</span></div>
+  </section>
+
+</div>
+
+<div class="controls">
+  <div id="counter">Slide 1 of 12</div>
+  <div class="progress"><i id="prog" style="width:8.33%"></i></div>
+  <div class="btns">
+    <button class="ctrl" type="button" id="prevBtn">← Prev</button>
+    <button class="ctrl" type="button" id="nextBtn">Next →</button>
+    <button class="ctrl" type="button" id="fsBtn">Fullscreen</button>
+  </div>
+</div>
+
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+let idx = 0;
+function show(n) {
+  idx = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+  document.getElementById('counter').textContent = `Slide ${idx + 1} of ${slides.length}`;
+  document.getElementById('prog').style.width = `${((idx + 1) / slides.length) * 100}%`;
+  document.getElementById('prevBtn').disabled = idx === 0;
+  document.getElementById('nextBtn').disabled = idx === slides.length - 1;
+}
+document.getElementById('prevBtn').onclick = () => show(idx - 1);
+document.getElementById('nextBtn').onclick = () => show(idx + 1);
+document.getElementById('fsBtn').onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+};
+document.addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(idx + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(idx - 1); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(slides.length - 1);
+});
+show(0);
+</script>
+</body>
+</html>

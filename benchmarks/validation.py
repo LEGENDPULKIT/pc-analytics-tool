@@ -3,6 +3,7 @@
 import csv
 from collections import Counter
 
+from benchmarks import RESULTS
 from benchmarks.download_redset import ROOT, download
 from pc_analytics.loader import read
 
@@ -10,7 +11,7 @@ FRESH = {
     "provisioned": {18: 745528, 159: 1703608, 60: 2446848, 74: 2976386, 136: 4931968},
     "serverless": {182: 649510, 24: 1485947, 105: 3055827, 153: 3231221, 57: 4833682},
 }
-OUT = ROOT.parent / "docs/results/validation"
+OUT = RESULTS / "validation"
 
 
 def metrics(tp, fp, positives, negatives):
@@ -56,7 +57,7 @@ def save(name, rows):
 def main():
     from benchmarks.public_benchmark import assess, redset
 
-    ROOT.mkdir(exist_ok=True)
+    ROOT.mkdir(parents=True, exist_ok=True)
     files = sorted((ROOT.parent / "detector-comparison").glob("*/*/truth.csv"))
     if len(files) != 16:
         raise ValueError("Run python -m benchmarks.compare_detectors first")

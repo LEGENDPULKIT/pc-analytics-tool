@@ -475,6 +475,8 @@ def read(path, kind, mapping, offset=0):
             n = int(n) if n is not None else None
             if n is not None and n < 0:
                 raise ValueError(f"Negative returned count in event {i}")
+            status = str(row.get("status")).strip().lower()
+            failed = status in {"failed", "failure", "error", "denied", "aborted"}
             out.append(
                 dict(
                     c=c,
@@ -486,7 +488,7 @@ def read(path, kind, mapping, offset=0):
                     .get(str(op), str(op))
                     .strip()
                     .lower(),
-                    **({"status": "failed"} if row.get("status") == "failed" else {}),
+                    **({"status": "failed"} if failed else {}),
                     n=n,
                     day=dt.date().isoformat(),
                     timestamp=dt.isoformat(),

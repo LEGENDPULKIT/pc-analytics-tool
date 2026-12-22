@@ -5,14 +5,14 @@ import random
 import csv
 from collections import Counter
 from datetime import date, timedelta
-from pathlib import Path
 
 from audit import run
+from benchmarks import WORK
 from pc_analytics.behavior import DETECTORS
 from benchmarks.benchmark import save_rows, metrics
 from pc_analytics.loader import read
 
-ROOT = Path(__file__).resolve().parents[1] / "detector-comparison"
+ROOT = WORK / "detector-comparison"
 START = date(2026, 8, 1)
 WORKLOADS = {
     "retail": (["catalog", "deliveries", "reviews"], 12, 5, 0.20),
