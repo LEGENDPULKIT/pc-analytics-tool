@@ -1,0 +1,5 @@
+actor,usual_returns_per_request,top_k,matches,expected_check,observed_check,behavior_score,threshold,elapsed_ms,reported_search_ru,classified_matches
+control,5,5,5,none,none,0,6,1800.3,1,0
+wide,50,50,50,broad_unfiltered_query,broad_unfiltered_query,2.201,7,1678.2,1,0
+limited,5,5,5,namespace_policy_violation,namespace_policy_violation,0,6,1641.8,1,0
+volume,2,40,40,past_activity_deviation,past_activity_deviation,6.549,6,1552.4,1,0

@@ -39,6 +39,107 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text[:150])
         self.assertEqual(response.json()["events"], [])
 
+    def search(self, files=None, **fields):
+        data = dict(
+            host="example.svc.test.pinecone.io",
+            key="mock-credential",
+            namespace="alpha",
+            actor="ann",
+            vector="[1,2,3]",
+        )
+        response = self.client.post("/api/query", data={**data, **fields}, files=files)
+        self.assertNotIn("mock-credential", response.text)
+        return response
+
+    def test_direct_search(self):
+        reply = {
+            "result": {
+                "hits": [
+                    {
+                        "_id": "p1",
+                        "_score": 0.975,
+                        "fields": {"classification": "secret"},
+                    }
+                ]
+            },
+            "usage": {"read_units": 4},
+        }
+        policy = {
+            "actors": {"ann": {"clearance": "internal", "allowed_namespaces": ["beta"]}}
+        }
+        log = b'{"timestamp":"2025-01-01","actor":"svc","end_user":"ann","operation":"query","collection":"beta"}'
+        with patch("api_query_runner.api", return_value=reply) as api:
+            result = self.search(
+                top_k="60",
+                files={
+                    "map": ("policy.json", json.dumps(policy)),
+                    "log": ("activity.jsonl", log),
+                },
+            ).json()
+            self.assertEqual(
+                api.call_args.args[0], "/namespaces/alpha/documents/search"
+            )
+            self.assertEqual(api.call_args.args[1]["score_by"][0]["values"], [1, 2, 3])
+        self.assertEqual(result["hits"][0]["score"], 0.975)
+        self.assertEqual(result["review"]["metrics"]["search_ru"], 4)
+        self.assertEqual(result["graph"]["events"][-1]["actor"], "user:ann")
+        self.assertTrue(
+            {
+                "sensitive_result_access",
+                "broad_unfiltered_query",
+                "new_collection",
+                "namespace_policy_violation",
+            }
+            <= {c["check"] for c in result["review"]["checks"]}
+        )
+
+    def test_stored_search(self):
+        with patch(
+            "api_query_runner.api",
+            side_effect=[
+                {
+                    "documents": {"doc": {"embedding": [0.1, 0.2]}},
+                    "usage": {"readUnits": 1},
+                },
+                {"result": {"hits": []}},
+            ],
+        ) as api:
+            d = self.search(
+                vector="", record_id="doc", top_k="50", filter='{"genre":"art"}'
+            ).json()
+            self.assertEqual(api.call_count, 2)
+            self.assertEqual(api.call_args.args[1]["filter"], {"genre": "art"})
+        self.assertEqual(d["review"]["metrics"]["fetch_ru"], 1)
+        self.assertIsNone(d["review"]["metrics"]["search_ru"])
+        self.assertEqual(d["review"]["checks"], [])
+        self.assertEqual(d["event"]["records_returned"], 0)
+
+    def test_session_failures(self):
+        prior = []
+        with patch(
+            "api_query_runner.api",
+            side_effect=RuntimeError("mock-credential was rejected"),
+        ):
+            for _ in range(3):
+                d = self.search(session=json.dumps(prior)).json()
+                prior.append(d["event"])
+                self.assertIsNone(d["event"]["records_returned"])
+                self.assertFalse(d["graph"]["events"])
+        self.assertEqual(d["review"]["checks"][-1]["check"], "failure_burst")
+
+    def test_reject_bad_queries_before_network(self):
+        with patch("pc_analytics.loader.request_json") as api:
+            for fields in [
+                {"host": "example.com"},
+                {"vector": "[true]"},
+                {"vector": "[]"},
+                {"top_k": "101"},
+                {"filter": "[]"},
+                {"record_id": "doc"},
+            ]:
+                self.assertEqual(self.search(**fields).status_code, 400)
+            api.assert_not_called()
+
     def test_reject_unsafe_requests(self):
         for header in (
             {"Origin": "https://example.org"},

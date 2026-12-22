@@ -15,6 +15,16 @@ Open [PineScope](http://127.0.0.1:8765/). The sample runs offline. Open **Unusua
 
 Choose **New audit** for local files or a Pinecone read-only scan. Supply the application query log separately for behavior checks. Upload by dimension requires explicit confirmation and can create indexes and write records. Keep the server on loopback for individual use. Requests including multipart overhead must fit within 100 MB. Parquet needs the optional requirements.
 
+### Run a live search
+
+See the [controlled live search results](docs/results/query-analyzer/report.md) for examples of broad searches, namespace policy violations and unusual retrieval volume.
+
+Open **Query analyzer** and enter the Pinecone document index host, a read-only key, a physical namespace and an actor label. Choose an existing document ID or enter a dense JSON vector from the same model. Set Top K (1–100) and optionally supply a filter. **Run search** sends one search. ID mode first fetches the source vector. Both calls may consume read units. Elapsed time includes network calls.
+
+Under **Fields, policy and prior activity**, choose the field names, optionally attach a policy like [this example](examples/api_access_policy.example.json) and a prior application log with matching actor and namespace names. Use actual prior dates for behavioral scores. The actor label is supplied by the operator. Reviews do not enforce permissions or monitor other applications.
+
+The key clears on submission. Results stay in the current tab until cleared or refreshed. **Export session** saves per-request reviews and events, including failed attempts. **View graph** opens successful activity plus supplied history, and **Restore previous audit** returns to the original inventory. Query flags and behavioral account-day alerts have different scopes.
+
 ### Investigate relationships
 
 Open **Relationships** and select **Flagged days only**. In the sample, follow Sam through search-api to the 12 fetches from billing. Select an operation to inspect exact log rows, then choose **Why flagged?** to compare daily scores with the threshold. Users, callers and collections filter the entire log. The graph displays six paths per page.

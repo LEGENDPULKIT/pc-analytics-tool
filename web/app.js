@@ -3,6 +3,7 @@ const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').rep
 const fmt=n=>n==null?'—':n.toLocaleString('en-US')
 const title=x=>esc(x.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase()))
 const paths={
+ 'Query analyzer':'M5 3l15 9-15 9z',
  Relationships:'M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 7l6 4m0 2-6 4',
  Overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  Findings:'M12 3 2 21h20z M12 10v4m0 3v.2',
@@ -17,9 +18,9 @@ const paths={
 const icon=name=>`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`
 document.querySelectorAll('i[data-i]').forEach(i=>i.innerHTML=icon(i.dataset.i))
 const levels=['high','medium','low'], colors=['#ed7667','#f2b74d','#809bd5']
-const sources={sample:'Sample data',scan:'Read-only scan',load:'Pinecone upload',local:'Local files'}
+const sources={queries:'Query session',sample:'Sample data',scan:'Read-only scan',load:'Pinecone upload',local:'Local files'}
 const checks={activity_shift:'Unusual account activity',zero_vector:'Zero vector',duplicate_vector:'Duplicate vector',expired:'Expired record',public_email:'Public email address',no_reads:'No reads observed'}
-const pages=['Overview','Relationships','Findings','Collections','Actors','Query log','Report']
+const pages=['Overview','Query analyzer','Relationships','Findings','Collections','Actors','Query log','Report']
 let data,s,events,findings,actors,page,urls=[]
 const pill=l=>`<span class="pill ${l}">${title(l)}</span>`
 const table=(columns,rows)=>rows.length?`<div class="scroll"><table><thead><tr>${columns.split('|').map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<p class="empty">No matching entries in this audit.</p>'
@@ -31,15 +32,23 @@ function findingTable(list){
  return table('Severity|Finding|Subject|Area|Reference|',list.map(f=>row([pill(f.severity),`<button class="link">${checks[f.check]||title(f.check)}</button>`,esc(subject(f)),title(f.area),esc(f.finding_id),icon('right')],`data-f="${f.idx}"`)))
 }
 function go(name,filter='',day=''){
+ if(queryBusy)return
+ if(page==='Query analyzer' && $('queryForm'))saveQueryForm()
  window.onresize=null
  if(name!=='Query log')investigation=null
  page=name
  $('rail').classList.remove('open')
  $('modal').close()
  $('current').textContent=name
- $('source').textContent=sources[data.mode]
+ $('source').textContent=name==='Query analyzer'?'Pinecone search':sources[data.mode]
+ $('export').hidden=name==='Query analyzer'
  $('nav').innerHTML=pages.map(p=>`<button data-page="${p}" class="${p===page?'active':''}">${icon(p)}${p}${p==='Findings'?'<small>'+findings.length+'</small>':''}</button>`).join('')
- const head=`<h1>${name==='Overview'?'Audit overview':name}<span class="tag">${sources[data.mode]}</span></h1><p>Reviewed as of ${esc(s.as_of)} · ${title(s.baselines.detector)} detector · ${events.length?esc(s.log_range.join(' to '))+' (UTC'+(s.utc_offset>=0?'+':'')+esc(s.utc_offset)+')':'No logged activity'}</p>`
+ if(name==='Query analyzer'){
+  showQueryAnalyzer()
+  window.scrollTo(0,0)
+  return
+ }
+ const head=`<h1>${name==='Overview'?'Audit overview':name}<span class="tag">${sources[data.mode]}</span></h1><p>Reviewed as of ${esc(s.as_of)} · ${title(s.baselines.detector)} detector · ${events.length?esc(s.log_range.join(' to '))+' (UTC'+(s.utc_offset>=0?'+':'')+esc(s.utc_offset)+')':'No logged activity'}</p>`+(data.mode==='queries'?'<div class="sessionNote">Successful searches and supplied history only. No index inventory. <button class="link" id="returnAudit">Restore previous audit</button></div>':'')
  let body=''
  if(name==='Overview')body=overview()
  else if(name==='Relationships')body=relationshipPanel()
@@ -50,6 +59,7 @@ function go(name,filter='',day=''){
   body=`<div class="tools"><input id="search" type="search" placeholder="Search ${name.toLowerCase()}" aria-label="Search entries">${name==='Findings'?'<select id="level" aria-label="Severity"><option value="">All severities</option>'+levels.map(l=>`<option value="${l}">${title(l)}</option>`).join('')+'</select>':''}${name==='Query log'?'<input type="date" id="day" aria-label="Log date">':''}<button id="clear">Clear filters</button></div><div class="card" id="results"></div>`
  }
  $('view').innerHTML=head+(name==='Findings'?findingCharts():'')+body
+ if($('returnAudit'))$('returnAudit').onclick=restoreAudit
  window.scrollTo(0,0)
  if($('plot'))setupTimeline()
  if(name==='Relationships')setupRelationships(filter,day)
@@ -145,6 +155,14 @@ $('export').onclick=()=>{
   return `<a download="${esc(name)}" href="${url}">${icon('down')}${esc(name)}</a>`
  }).join(''))
 }
+function displayAudit(result){
+ data=result
+ s=JSON.parse(data.files['scorecard.json'])
+ events=data.events
+ findings=data.files['findings.jsonl'].split('\n').filter(Boolean).map((line,original)=>({...JSON.parse(line),original}))
+ findings.sort((a,b)=>levels.indexOf(a.severity)-levels.indexOf(b.severity)).forEach((f,idx)=>f.idx=idx)
+ actors=s.actor_risk.map((a,idx)=>({...a,idx}))
+}
 async function run(form){
  const button=form?form.querySelector('.run'):$('reset')
  const old=button.innerHTML
@@ -155,13 +173,8 @@ async function run(form){
   const response=await (form?fetch('/api/audit',{method:'POST',body:new FormData(form),headers:{'X-Audit-Client':'dashboard'}}):fetch('/api/sample'))
   const result=await response.json()
   if(!response.ok)throw Error(result.detail||'Audit failed')
-  data=result
-  s=JSON.parse(data.files['scorecard.json'])
-  events=data.events
-  findings=data.files['findings.jsonl'].split('\n').filter(Boolean).map((line,idx)=>({...JSON.parse(line),idx}))
-  const sorted=[...findings].sort((a,b)=>levels.indexOf(a.severity)-levels.indexOf(b.severity))
-  findings=sorted.map((f,idx)=>({...f,original:f.idx,idx}))
-  actors=s.actor_risk.map((a,idx)=>({...a,idx}))
+  displayAudit(result)
+  previousAudit=null
   $('export').disabled=false
   go('Overview')
  }catch(error){

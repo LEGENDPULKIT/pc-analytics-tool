@@ -109,7 +109,7 @@ def parse_date(x):
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
-def mapped(raw, columns):
+def mapped(raw, columns, optional=()):
     row = deepcopy(raw)
     for key, source in columns.items():
         if key == source:
@@ -124,11 +124,14 @@ def mapped(raw, columns):
         value = raw
         for part in [source] if source in raw else source.split("."):
             if not isinstance(value, dict) or part not in value:
+                if key in optional:
+                    break
                 raise ValueError(
                     f"Missing mapped column {source}. Available fields: {list(raw)[:20]}"
                 )
             value = value[part]
-        row[key] = value
+        else:
+            row[key] = value
     return row
 
 
@@ -350,16 +353,21 @@ def read(path, kind, mapping, offset=0):
     columns, inferred, vector_columns = infer_columns(
         sample, kind, mapping.get(kind, {})
     )
+    if kind == "records" and mapping.get("vector_columns"):
+        vector_columns = mapping["vector_columns"]
+        inferred.pop("values", None)
+        columns.pop("values", None)
+    optional = set(inferred) - {"timestamp", "actor", "operation"}
     if inferred:
         mapping.setdefault("_auto_detected", {})[kind] = dict(inferred)
-    if vector_columns:
+    if vector_columns and not mapping.get("vector_columns"):
         mapping.setdefault("_auto_vector_columns", {})[kind] = vector_columns
     for i, raw in enumerate(chain(sample, source_rows), 1):
         if kind == "records" and isinstance(raw, (list, tuple)):
             raw = {"values": raw}
         if not isinstance(raw, dict):
             raise ValueError(f"{kind} row {i} must be a JSON object or tabular row")
-        row = mapped(raw, columns)
+        row = mapped(raw, columns, optional)
         for key in list(row):
             canonical = (
                 re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key.strip())
@@ -478,6 +486,7 @@ def read(path, kind, mapping, offset=0):
                     .get(str(op), str(op))
                     .strip()
                     .lower(),
+                    **({"status": "failed"} if row.get("status") == "failed" else {}),
                     n=n,
                     day=dt.date().isoformat(),
                     timestamp=dt.isoformat(),
@@ -493,15 +502,16 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def api(path, body=None, version="2026-07", *, host=None):
-    current = _credentials.get()
-    host = (
-        (host or (current[0] if current else os.environ["PINECONE_HOST"]))
-        .removeprefix("https://")
-        .rstrip("/")
-    )
+def index_host(host):
+    host = host.removeprefix("https://").rstrip("/")
     if not re.fullmatch(r"[a-zA-Z0-9.-]+\.svc\.[a-zA-Z0-9.-]+\.pinecone\.io", host):
         raise ValueError("Use the index host from the Pinecone console")
+    return host
+
+
+def api(path, body=None, version="2026-07", *, host=None):
+    current = _credentials.get()
+    host = index_host(host or (current[0] if current else os.environ["PINECONE_HOST"]))
     return request_json(host, path, body, version)
 
 

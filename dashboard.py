@@ -12,6 +12,7 @@ from starlette.datastructures import UploadFile
 
 import audit
 import demo
+from query_dashboard import run_query
 from pc_analytics.loader import connection
 from pc_analytics.behavior import DEFAULT_DETECTOR, DETECTORS
 
@@ -138,9 +139,12 @@ def sample():
 
 
 @app.post("/api/audit")
+@app.post("/api/query")
 async def new_audit(request: Request):
     try:
         async with request.form(max_files=3, max_fields=20) as form:
+            if request.url.path == "/api/query":
+                return await run_in_threadpool(run_query, form, save)
             return await run_in_threadpool(execute, form)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
