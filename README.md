@@ -31,7 +31,7 @@ In the [live middleware test](docs/results/live-monitor/report.md), one submissi
 
 See the [controlled live search results](docs/results/query-analyzer/report.md) for examples of broad searches, namespace policy violations and unusual retrieval volume.
 
-Open **Query analyzer** and enter the Pinecone document index host, a read-only key, a physical namespace and an actor label. Choose an existing document ID or enter a dense JSON vector from the same model. Set Top K (1–100) and optionally supply a filter. **Run search** sends one search. ID mode first fetches the source vector. Both calls may consume read units. Elapsed time includes network calls.
+Open **Query analyzer** and enter the Pinecone document index host, a read-only key, a physical namespace and an actor label. Choose an existing document ID, a dense JSON vector, raw JSON, or **Batch file (.jsonl)** (up to 25 queries, e.g. [examples/judge_queries_demo.jsonl](examples/judge_queries_demo.jsonl)). Set Top K (1–100) and optionally supply a filter. **Run search** sends the search(es). ID mode first fetches the source vector. Both calls may consume read units. Elapsed time includes network calls.
 
 Under **Fields, policy and prior activity**, choose the field names, optionally attach a policy like [this example](examples/api_access_policy.example.json) and a prior application log with matching actor and namespace names. Use actual prior dates for behavioral scores. The actor label is supplied by the operator. Reviews do not enforce permissions or monitor other applications.
 
@@ -43,19 +43,47 @@ Open **Relationships** and select **Flagged days only**. In the sample, follow S
 
 Paths group requests by actor, caller, operation and collection. Each flagged day stays separate. Other dates are grouped unless you select a date. An alert applies to the account on that day. The graph cannot establish which individual request was malicious. Direct service calls start in the caller column. A missing return count stays unknown.
 
+## Project flow
+
+PineScope has two read-only workflows built on the same analysis engine (`pc_analytics/`):
+
+```mermaid
+flowchart TD
+    subgraph Batch["1. Batch Audit (stored records + past logs)"]
+        A1["Local files or Pinecone scan\n(loader.py / scan.py / dimensions.py)"] --> A2["6 Core Checks\n(audit.py)"]
+        A1 --> A3["Behavioral Engine\n(behavior.py + explain.py)"]
+        A2 --> A4["findings.jsonl · scorecard.json · report.txt"]
+        A3 --> A4
+        A4 --> UI["PineScope Web UI\n(dashboard.py + web/)"]
+    end
+
+    subgraph Live["2. Live Query Review (real-time searches)"]
+        L1["External App / Query Analyzer\n(catalog_demo.py or batch .jsonl)"] --> L2["Local Gateway\n(live_gateway.py / query_dashboard.py)"]
+        L2 --> L3["Pinecone Search + 6 Live Rules\n(api_query_runner.py)"]
+        L3 --> L4["Sanitized Telemetry + SSE Live Feed"]
+        L3 -.-> A3
+        L4 -.-> UI
+    end
+```
+
+- **Batch audit** inspects stored records (`zero_vector`, `duplicate_vector`, `public_email`, `expired`) + past application logs (`no_reads`, `activity_shift`) and writes traceable `findings.jsonl`, `scorecard.json`, and `report.txt`.
+- **Live monitor & Query analyzer** route dense searches through the local gateway (`POST /api/v1/search`) or UI (`/api/query`, `/api/query/batch`), run per-request rules (`broad_unfiltered_query`, `namespace_policy_violation`, `sensitive_result_access`, `new_collection`, `failure_burst`, `past_activity_deviation`), strip secrets/vectors/doc IDs from telemetry, and push updates live over SSE.
+
 ## CLI quick start
 
-Python 3.11+ is enough for the CLI and sample. The desktop launcher uses Tk. Run these commands from a terminal.
+Python 3.11+ is enough for the CLI, sample demo, and tests. Run these commands from the project folder.
 
 ```sh
 git clone https://github.com/LEGENDPULKIT/pc-analytics-tool.git
 cd pc-analytics-tool
 python demo.py
 python -m unittest discover -v
-python launcher.py
+python dashboard.py
 ```
 
-The offline demo checks 100 fictional records and 130 log events against ten known findings. No credentials are needed for the demo or tests. On Windows, **Run Pinecone.cmd** opens the launcher. It defaults to a read-only scan. Paste a key only into the masked field for a cloud operation. Keep secrets and live outputs out of Git.
+For the live middleware demo once `dashboard.py` is running, open a second terminal and run `python start_demo.py` (auto-connects `catalog-demo` using `local_settings.json` and `reviews/controlled-checks/`, saving only the local gateway token to gitignored `.env.demo`).
+
+The offline demo checks 100 fictional records and 130 log events against ten known findings. No credentials are needed for the demo or tests. Keep secrets and live outputs out of Git.
 
 | Output in sample-output/ | Contents |
 |---|---|
@@ -64,31 +92,47 @@ The offline demo checks 100 fictional records and 130 log events against ten kno
 | report.txt | Readable summary built from the two files |
 | validation.md | Planted, detected, missed and false alerts for the demo |
 
-## Repository guide
+## Project structure
 
-| Location | Purpose |
-|---|---|
-| [pc_analytics/](pc_analytics/) | Input normalization, Pinecone adapters, behavioral scoring, dashboard queries and live middleware |
-| [dashboard.py](dashboard.py) and [web/](web/) | Local web server and dashboard assets |
-| [api_query_runner.py](api_query_runner.py) | Read-only query runner |
-| [audit.py](audit.py) and [launcher.py](launcher.py) | Command line and desktop entry points |
-| [sample/](sample/) and [examples/](examples/) | Fictional inputs and alternative field mappings |
-| [tests/](tests/) | Offline tests with simulated cloud requests |
-| [benchmarks/](benchmarks/) | Workload generators and public-data evaluation |
-| [docs/](docs/) | [Metric catalog](docs/CATALOG.md), [portability roadmap](docs/ROADMAP.md) and [decisions](docs/DECISIONS.md) |
-| [docs/submission/](docs/submission/) | [Roadmap PDF](docs/submission/Database-portability-roadmap.pdf) and [decision log PDF](docs/submission/Decision-log.pdf) |
-| [docs/presentation/](docs/presentation/) | [Walkthrough](docs/presentation/FINAL_DEMO.md), slides and project guide |
-| [docs/results/](docs/results/) | Reviewed experiments and [six-check validation](docs/results/demo-validation.md) |
+```text
+pc-analytics-tool/
+├── audit.py                 # Main CLI & batch audit pipeline (local | scan | load | fetch)
+├── dashboard.py             # FastAPI web server (127.0.0.1:8765) for PineScope UI & APIs
+├── api_query_runner.py      # Shared read-only Pinecone search + 6 per-request risk checks
+├── demo.py                  # Offline fixture generator (sample/) & 10/10 ground-truth check
+├── start_demo.py            # One-command helper to connect & start Catalog Demo (port 8768)
+├── live_demo.py             # Interactive one-session upload rehearsal (4D document index)
+├── pc_analytics/            # Core analytics package
+│   ├── loader.py            # Multi-format reader, auto schema inference & safe Pinecone HTTP client
+│   ├── scan.py              # Read-only namespace/ID pagination & fetch scanner
+│   ├── dimensions.py        # Opt-in --auto-index router for pc-audit-dN indexes
+│   ├── behavior.py          # 5-detector chronological anomaly engine (default: persistent)
+│   ├── explain.py           # Plain-English narrative generator (review_steps)
+│   ├── query_dashboard.py   # Backend for Query analyzer (single & batch .jsonl)
+│   └── live_gateway.py      # Loopback proxy (/api/v1/search), idempotency, SSE live stream
+├── web/                     # PineScope frontend (vanilla HTML/CSS/JS — no build step)
+│   ├── index.html, app.js   # Shell, routing, tables, modals & Export downloads
+│   ├── insights.js          # Overview KPIs, SVG timeline, actor modal & finding charts
+│   ├── relationships.js     # 4-column interactive flow graph (End user → Caller → Op → Collection)
+│   ├── query.js             # Query analyzer UI (ID, vector, raw JSON & batch .jsonl)
+│   └── live.js              # Live monitor SSE feed & app token management
+├── sample/ & sample-output/ # Fictional fixtures & regenerated batch audit outputs (gitignored)
+├── examples/                # Alternate TSV/JSON fixture, policies, gateway_client.py, catalog_demo.py, judge_queries_demo.jsonl
+├── tests/                   # 12 offline Python unittest modules (56 tests) + relationships.test.js
+├── benchmarks/              # Synthetic workloads, detector comparisons & Redset scripts
+├── deliverables/            # Ready-to-submit copies (.md, styled PDFs, outputs & HTML slides)
+└── docs/                    # CATALOG.md, ROADMAP.md, DECISIONS.md, LIVE_MONITOR.md, results/, presentation/
+```
 
-Generated data stays outside Git. Benchmark downloads and working files live under `.local/benchmarks/`. Local demo exports go to `sample-output/`, and private audit runs stay in `reviews/` or the selected output directory. Keep credentials and local settings private.
+Generated data stays outside Git. Local demo exports go to `sample-output/`, and private audit runs stay in `reviews/` or the selected output directory. Keep credentials and local settings private.
 
 ## Send and review read-only Pinecone queries
 
-Use the launcher’s **Send random API query batch (read only)** mode for practice traffic, or **Presentation demo (controlled risk cases)** to exercise history, namespace, broad-query and failed-request checks in one run. The demo uses clearly synthetic history and actor labels and never writes index records. The tool saves a readable `query_report.txt` plus JSONL evidence. See [`docs/API_QUERY_RUNNER.md`](docs/API_QUERY_RUNNER.md) for setup and the sensitive-data limitation.
+Use `api_query_runner.py` with `--random-count` for practice traffic, `--presentation-demo` to exercise history, namespace, broad-query and failed-request checks in one run, or `--queries FILE.jsonl` to run a custom query batch. The demo uses clearly synthetic history and actor labels and never writes index records. The tool saves a readable `query_report.txt` plus JSONL evidence. See [`docs/API_QUERY_RUNNER.md`](docs/API_QUERY_RUNNER.md) for setup and the sensitive-data limitation.
 
 ## Reproduce the experiments
 
-The desktop launcher and CLI default to **persistent**. The launcher’s **Behavior detector** menu and the CLI option `--detector` also offer `adaptive`, `trend`, `aggregate` and `baseline` for comparisons. Scores prioritize human review. They do not establish malicious intent.
+The CLI defaults to **persistent**. The CLI option `--detector` also offers `adaptive`, `trend`, `aggregate` and `baseline` for comparisons. Scores prioritize human review. They do not establish malicious intent.
 
 For completed daily logs, try `--detector adaptive` to adjust the alert threshold for peer mismatches and shared volume peaks. The scorecard records each day's threshold and reasons. Use separate runs for unrelated tenants because the shared-peak check groups identities by type within each log. See the [adaptive evaluation](docs/results/adaptive/report.md) and reproduce it with `python -m benchmarks.adaptive` after installing the optional dependencies.
 
