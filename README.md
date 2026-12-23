@@ -117,7 +117,7 @@ pc-analytics-tool/
 │   ├── query.js             # Query analyzer UI (ID, vector, raw JSON & batch .jsonl)
 │   └── live.js              # Live monitor SSE feed & app token management
 ├── sample/ & sample-output/ # Fictional fixtures & regenerated batch audit outputs (gitignored)
-├── examples/                # Alternate TSV/JSON fixture, policies, gateway_client.py, catalog_demo.py, judge_queries_demo.jsonl
+├── examples/                # Alternate fixture, policies, gateway_client, catalog_demo, judge queries
 ├── tests/                   # 12 offline Python unittest modules (56 tests) + relationships.test.js
 ├── benchmarks/              # Synthetic workloads, detector comparisons & Redset scripts
 ├── deliverables/            # Ready-to-submit copies (.md, styled PDFs, outputs & HTML slides)
@@ -138,7 +138,7 @@ For completed daily logs, try `--detector adaptive` to adjust the alert threshol
 
 Persistent mode adds a three-day check for sustained request volume or response size to adaptive mode. This check requires 14 historical active days with usable measurements. Shorter logs still receive the other applicable checks. The tool reports evidence for review and never blocks requests. See the [walkthrough and evaluation](docs/results/persistence/report.md).
 
-For the live rehearsal, run `python launcher.py --verify-persistent` with the original demo namespaces already present. Verify the host and sample run prefix before starting the read-only scan. This option generates a fictional application log in `sample/persistent.jsonl`, sets the evaluation start to March 8, 2026 for that file and reviews through March 10. Expect Sam's spike and a separate three-day increase for `report-worker`. The ordinary launcher uses your selected log and its normal chronological split.
+For a local persistent-mode rehearsal without credentials, generate `sample/persistent.jsonl` and run `audit.py` with `--eval-from 2026-03-08`: expect Sam's spike on March 9 and a separate three-day plateau for `report-worker` on March 10.
 
 | Experiment | Command from project root | Results |
 |---|---|---|

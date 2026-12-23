@@ -1,0 +1,65 @@
+PINECONE  /  COLLECTION REVIEW
+Behavior detector persistent
+Source local    Retention as of 2026-03-10
+Log ['2026-03-01', '2026-03-10']    Evaluation from 2026-03-08    UTC offset 0
+10 findings  |  0 events without return counts
+N/A means no eligible observations. Risk scores are review priorities, not proof of abuse.
+Input vectors  100 at 4D
+Auto-detected fields  records id ← id; records values ← values; records collection ← collection; events timestamp ← timestamp; events actor ← actor; events operation ← operation; events collection ← collection; events records_returned ← records_returned; events actor_type ← actor_type; events end_user ← end_user
+
+archive   /   10 records   /   0 events
+  zero_vector          0.0 % records (0 of 10)
+  duplicate_vector     0.0 % records (0 of 10)
+  public_email         0.0 % records (0 of 10)
+  expired              0.0 % records (0 of 10)
+  activity_shift       N/A (0 of 0)
+  no_reads             0 read events (0 collection events)
+
+billing   /   30 records   /   72 events
+  zero_vector          0.0 % records (0 of 30)
+  duplicate_vector     0.0 % records (0 of 30)
+  public_email         0.0 % records (0 of 30)
+  expired              0.0 % records (0 of 30)
+  activity_shift       10.0 % scored actor-days touching collection (1 of 10)
+  no_reads             72 read events (72 collection events)
+
+help   /   60 records   /   58 events
+  zero_vector          3.333 % records (2 of 60)
+  duplicate_vector     3.448 % records (2 of 58)
+  public_email         3.333 % records (2 of 60)
+  expired              3.333 % records (2 of 60)
+  activity_shift       0.0 % scored actor-days touching collection (0 of 8)
+  no_reads             58 read events (58 collection events)
+
+ACTIVITY TO REVIEW  /  1 account  /  highest flagged score per account
+
+  HIGH  F000001  user:sam  |  1 flagged day
+  User sam made 12 requests through search-api on 2026-03-09 (UTC) for billing.
+    - The number of records returned reached 1,200, 120 times the usual level. The daily median
+      for this account was 10.
+    - Activity at 02:00–02:59 (UTC) fell outside the hours previously seen for this account.
+    - Previous activity for this account did not include billing.
+    - The fetch operation accounted for 100% of requests, up from 0% in the history for this
+      account.
+    - The average number of records per request in collection billing reached 100, 20 times the
+      usual level. The daily median for collection billing was 5.
+    - The risk score was 15.1 points against an alert threshold of 6.
+  Review  Check whether the account had approval to access billing.
+  Evidence  log row 97 via search-api, log row 98 via search-api
+
+ACTORS  /  peak deviation points
+  user:sam  15.1  Flagged for review
+  user:ana  0.0  Below alert threshold
+  user:jay  0.0  Below alert threshold
+  user:kim  0.0  Below alert threshold
+  user:lee  0.0  Below alert threshold
+  user:lin  0.0  Below alert threshold
+
+OTHER FINDINGS  /  first example per check
+  HIGH F000003  help / r020 — All coordinates are zero. Re-embed the source.
+  HIGH F000007  help / r040 — Public label and email-like text in metadata. Verify permissions and redact if needed.
+  HIGH F000009  help / r050 — Expiry 2025-01-01 precedes 2026-03-10. Reconcile with retention policy.
+  MEDIUM F000005  help / r030 — Same float32 vector as r000. Compare sources before merging.
+  LOW F000002  archive has no observed retrieval in this log. Verify log coverage before archiving.
+
+See findings.jsonl for every finding and scorecard.json for all actors and baselines.

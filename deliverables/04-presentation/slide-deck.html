@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PineScope — Presentation Deck</title>
+<style>
+:root{
+  --bg:#0b1718;
+  --slide:#ffffff;
+  --dark:#112324;
+  --accent:#07886c;
+  --mint:#8cf0ba;
+  --accent-soft:#e4f7f1;
+  --ink:#122022;
+  --muted:#526669;
+  --line:#dbe5e4;
+  --high:#d9483b;
+  --high-bg:#fdeceb;
+  --med:#b87400;
+  --med-bg:#fff4db;
+  --low:#2f5596;
+  --low-bg:#eaf1fc;
+  --beh:#4338ca;
+  --beh-bg:#eef0ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink)}
+body{display:flex;flex-direction:column;overflow:hidden}
+/* Stage */
+.stage{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px 24px 12px;
+  min-height:0;
+}
+.slide{
+  display:none;
+  width:min(1180px,100%);
+  height:min(664px,calc(100vh - 88px));
+  background:var(--slide);
+  border-radius:18px;
+  box-shadow:0 24px 70px rgba(0,0,0,.45);
+  padding:38px 46px 34px;
+  flex-direction:column;
+  position:relative;
+  overflow:hidden;
+}
+.slide.active{display:flex}
+.slide.title-slide{
+  background:linear-gradient(135deg,#0f2021 0%,#143a38 58%,#076c55 100%);
+  color:#fff;
+  justify-content:center;
+}
+.slide-num{
+  position:absolute;
+  top:24px;
+  right:32px;
+  font-size:.78rem;
+  font-weight:700;
+  color:var(--muted);
+  letter-spacing:.05em;
+}
+.title-slide .slide-num{color:rgba(255,255,255,.5)}
+.kicker{
+  font-size:.76rem;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.1em;
+  color:var(--accent);
+  margin-bottom:6px;
+}
+.title-slide .kicker{color:var(--mint)}
+h1{margin:8px 0 14px;font-size:3.1rem;line-height:1.08;letter-spacing:-.035em}
+h2{margin:0 0 18px;font-size:2rem;line-height:1.15;letter-spacing:-.025em;color:var(--ink)}
+h3{margin:0 0 8px;font-size:1.08rem;color:var(--ink)}
+.sub{font-size:1.22rem;color:#d6ebe6;max-width:44ch;line-height:1.5;margin:0}
+.content{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:16px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{background:#edf5f3;color:var(--ink);text-align:left;padding:9px 11px;border-bottom:2px solid var(--line);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
+td{padding:9px 11px;border-bottom:1px solid #e7efef;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+code{font-family:Consolas,"Cascadia Code",monospace;background:#ebf2f1;color:#0c4d3f;padding:1px 6px;border-radius:5px;font-size:.86em;font-weight:600}
+.title-meta{
+  display:flex;flex-wrap:wrap;gap:12px;margin-top:34px;font-size:.9rem;color:#c7e0db;
+}
+.title-meta span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);padding:7px 14px;border-radius:999px}
+.foot-note{font-size:.78rem;color:var(--muted);margin-top:auto;padding-top:10px;border-top:1px solid #edf2f2;display:flex;justify-content:space-between;gap:12px}
+/* Controls bar */
+.controls{
+  height:56px;
+  background:#0f1f20;
+  border-top:1px solid rgba(255,255,255,.08);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 24px;
+  gap:16px;
+  color:#cce0dc;
+  font-size:.84rem;
+}
+.progress{flex:1;height:5px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;max-width:420px}
+.progress i{display:block;height:100%;background:var(--mint);transition:width .2s}
+.btns{display:flex;gap:8px;align-items:center}
+button.ctrl{
+  background:rgba(255,255,255,.1);
+  color:#fff;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:8px;
+  padding:7px 14px;
+  font-size:.82rem;
+  font-weight:600;
+  cursor:pointer;
+}
+button.ctrl:hover:not(:disabled){background:rgba(140,240,186,.22)}
+button.ctrl:disabled{opacity:.35;cursor:default}
+
+.slide{overflow:auto}
+.content{flex:1 0 auto;gap:24px;padding:12px 0 22px}
+h1{font-size:5rem}
+h2{font-size:2.15rem}
+h3{font-size:1.35rem}
+p,ol,dl{margin:0;font-size:1.19rem;line-height:1.45}
+.lead{font-size:1.38rem;max-width:82ch}
+.rows{display:grid}
+.rows>div{display:grid;grid-template-columns:26% 1fr;gap:22px;padding:19px 0}
+.rows>div+div{border-top:1px solid var(--line)}
+.rows h3{margin:0}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:5%}
+.split h3{margin-bottom:18px;color:#086854}
+.split p+p,li+li{margin-top:16px}
+ol{padding-left:25px}
+li::marker,dt{font-weight:700;color:#086854}
+dd{margin:0 0 12px}
+.small{font-size:1.06rem;color:#43585a}
+.call{padding:14px 18px;background:var(--accent-soft);color:#075944;font-weight:600;border-left:4px solid var(--accent)}
+table{font-size:1.1rem;font-variant-numeric:tabular-nums}
+th{font-size:.86rem}
+td,th{padding:12px 14px}
+td:first-child,td[rowspan]+td{font-weight:600}
+.metrics td{padding:10px 11px}
+.metrics td:last-child,.metrics th:last-child,.numbers :is(th,td):is(:nth-child(2),:nth-child(3)),.results :is(th,td):not(:first-child),.cost :is(th,td):last-child{text-align:right;white-space:nowrap}
+.metrics td[rowspan]{color:#096852;width:16%}
+.results tr:last-child td{background:#e4f7f1;color:#085446;font-weight:700}
+.cost{margin-bottom:14px}
+.foot-note{display:block;font-size:.91rem}
+a{color:#106958;text-underline-offset:3px}
+dialog{max-width:min(630px,90vw);border:0;border-radius:14px;padding:30px;color:var(--ink)}
+dialog::backdrop{background:#08191abf}
+dialog button.ctrl{background:var(--dark);margin-top:22px}
+.exhibit{display:block;width:100%;height:auto;flex:none;font-variant-numeric:tabular-nums}
+.visual .content{gap:13px;padding:6px 0 16px}
+.visual .lead{font-size:1.25rem}
+.visual .call{padding:11px 16px}
+@media screen and (min-width:901px) and (max-height:699px){
+ .slide{padding-top:28px;padding-bottom:20px}
+ .visual .exhibit{max-height:38vh}
+ .visual .content{gap:10px}
+}
+.visual .split h3{margin-bottom:8px}
+.visual .split p{font-size:1.1rem}
+@media screen and (max-width:900px){
+ .exhibit{min-width:0}
+ .slide .lead{font-size:1.1rem}
+ .slide .content p,.slide .content .small,.slide .content dl,.slide .content ol{font-size:1rem;line-height:1.35}
+ .slide .rows>div{padding:10px 0;gap:4px}
+ .slide h3{font-size:1.08rem}
+ .slide .content .split{gap:8px}
+ .metrics td,.metrics th{font-size:.82rem;padding:6px}
+ .slide h2{margin-bottom:6px}
+ .slide .content{padding:0;display:flex;gap:12px}
+ .slide .content>*{margin:0}
+ .slide .content li+li{margin-top:6px}
+ .slide .content dd{margin-bottom:4px}
+
+ .stage{padding:6px}.slide{padding:42px 20px 20px;height:100%}
+ .slide-num{top:14px;right:20px}.rows>div,.split{grid-template-columns:1fr;gap:10px}
+ .controls{padding:0 8px;gap:6px}.progress{display:none}button.ctrl{padding:7px}.btns{gap:4px}
+ .content{display:block}.content>*{margin:18px 0}h1{font-size:3rem}h2{font-size:1.65rem}
+ .split{gap:24px}table{font-size:.96rem}th,td{padding:8px}
+}
+@media print{
+ @page{size:320mm 180mm;margin:0}
+ html,body{display:block;overflow:visible;height:auto;background:white;print-color-adjust:exact}
+ .stage{display:block;padding:0}.controls,dialog{display:none!important}
+ .slide{display:flex!important;box-shadow:none;border-radius:0;width:320mm;height:179.7mm;break-after:page;overflow:visible}
+ .slide:last-child{break-after:auto}
+}
+</style>
+</head>
+<body>
+<main class="stage">
+  <section class="slide title-slide active" aria-label="Slide 1">
+    <span class="slide-num">01 / 10</span>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+      <svg width="38" height="40" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+        <path fill="#8CF0BA" d="M17 1 32 10 17 19 2 10Z"/>
+        <path stroke="#8CF0BA" stroke-width="3.4" stroke-linejoin="round" d="m2 17 15 9 15-9M2 24l15 9 15-9"/>
+      </svg>
+      <span class="kicker" style="margin:0;font-size:.9rem">Team B assessment</span>
+    </div>
+    <h1>PineScope</h1>
+    <p class="sub">Analytics for Pinecone owners who need to check stored data and investigate unusual access.</p>
+<div class="title-meta"><span>Pinecone Starter</span><span>Faizan and Pulkit</span></div>
+    <template>Open with a question. If an application retrieves 40 records, how can we tell whether that is unusual for this particular user?</template>
+  </section>
+
+  <section class="slide" aria-label="Slide 2">
+    <span class="slide-num">02 / 10</span>
+    <div class="kicker">Assessment scope</div>
+    <h2>What does a database owner need to know?</h2>
+    <div class="content"><div class="rows">
+<div><h3>Data quality</h3><p>Which embeddings contain only zeros or repeat a vector already in the collection?</p></div>
+<div><h3>Governance</h3><p>Which records have expired, and which public records contain email addresses?</p></div>
+<div><h3>Usage and behavior</h3><p>Which collections have no recorded reads? Whose access patterns changed?</p></div></div>
+<p class="call">Each finding gives the owner evidence to check before taking action.</p></div>
+    <footer class="foot-note"><a href="../CATALOG.md">Metrics catalog</a></footer>
+    <template>Explain why both inputs matter. The stored records reveal data quality and governance issues. Application logs tell us who made requests. A public label alone cannot prove that someone accessed a record.</template>
+  </section>
+
+  <section class="slide visual" aria-label="Slide 3">
+    <span class="slide-num">03 / 10</span>
+    <div class="kicker">Sample data</div>
+    <h2>Why Pinecone holds 98 of our 100 records</h2>
+    <div class="content"><p class="lead">We kept two zero vectors locally and uploaded the other 98 fictional records.</p><svg class="exhibit" viewBox="0 0 1080 300" role="img" aria-labelledby="fig3" xmlns="http://www.w3.org/2000/svg">
+<title id="fig3">Pinecone record distribution. Help has 58, billing has 30 and archive has 10 of the 98 records.</title>
+<defs><marker id="tip3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#06755f"/></marker></defs>
+<circle cx="230" cy="150" r="115" fill="none" stroke="#06755f" stroke-width="46" pathLength="98" stroke-dasharray="58 40" stroke-dashoffset="-0" transform="rotate(-90 230 150)"/>
+<circle cx="483" cy="48" r="8" fill="#06755f"/>
+<text x="504" y="54" text-anchor="start" font-size="23" fill="#112b2b" font-weight="700">help</text>
+<text x="984" y="54" text-anchor="end" font-size="22" fill="#112b2b" font-weight="700">58  (59.2%)</text>
+<text x="504" y="83" text-anchor="start" font-size="18" fill="#496364" font-weight="450">60 local records, including 2 zero vectors</text>
+<path d="M480 102H984" stroke="#dbe5e4" stroke-width="1" fill="none" />
+<circle cx="230" cy="150" r="115" fill="none" stroke="#5146ae" stroke-width="46" pathLength="98" stroke-dasharray="30 68" stroke-dashoffset="-58" transform="rotate(-90 230 150)"/>
+<circle cx="483" cy="139" r="8" fill="#5146ae"/>
+<text x="504" y="145" text-anchor="start" font-size="23" fill="#112b2b" font-weight="700">billing</text>
+<text x="984" y="145" text-anchor="end" font-size="22" fill="#112b2b" font-weight="700">30  (30.6%)</text>
+<text x="504" y="174" text-anchor="start" font-size="18" fill="#496364" font-weight="450">30 local records</text>
+<path d="M480 193H984" stroke="#dbe5e4" stroke-width="1" fill="none" />
+<circle cx="230" cy="150" r="115" fill="none" stroke="#cd861a" stroke-width="46" pathLength="98" stroke-dasharray="10 88" stroke-dashoffset="-88" transform="rotate(-90 230 150)"/>
+<circle cx="483" cy="230" r="8" fill="#cd861a"/>
+<text x="504" y="236" text-anchor="start" font-size="23" fill="#112b2b" font-weight="700">archive</text>
+<text x="984" y="236" text-anchor="end" font-size="22" fill="#112b2b" font-weight="700">10  (10.2%)</text>
+<text x="504" y="265" text-anchor="start" font-size="18" fill="#496364" font-weight="450">10 local records</text>
+<text x="230" y="156" text-anchor="middle" font-size="52" fill="#112b2b" font-weight="750">98</text>
+<text x="230" y="184" text-anchor="middle" font-size="18" fill="#496364" font-weight="500">in Pinecone</text>
+</svg><p class="small">A separate log of <strong>130 events</strong> tells us who queried each collection, when and how many records came back.</p></div>
+    <footer class="foot-note"><a href="../results/demo-validation.md">Sample validation</a></footer>
+    <template>Show the help namespace in Pinecone. Open one document and point out its ID, four-dimensional vector and metadata. The two excluded records appear only in the local audit or upload preflight.</template>
+  </section>
+
+  <section class="slide visual" aria-label="Slide 4">
+    <span class="slide-num">04 / 10</span>
+    <div class="kicker">Evaluator walkthrough</div>
+    <h2>How we audit an unfamiliar dataset</h2>
+    <div class="content"><svg class="exhibit" viewBox="0 0 1080 302" role="img" aria-labelledby="fig4" xmlns="http://www.w3.org/2000/svg">
+<title id="fig4">Records from files or Pinecone and application logs feed validation and six checks. Findings and the scorecard supply the owner report.</title>
+<defs><marker id="tip4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#06755f"/></marker></defs>
+<text x="112" y="24" text-anchor="middle" font-size="19" fill="#496364" font-weight="650">Inputs</text>
+<text x="536" y="24" text-anchor="middle" font-size="19" fill="#496364" font-weight="650">PineScope audit</text>
+<text x="915" y="24" text-anchor="middle" font-size="19" fill="#496364" font-weight="650">Required outputs</text>
+<rect x="0" y="57" width="224" height="89" fill="#f1f5f5" rx="9"/><text x="112" y="97.5" text-anchor="middle" font-size="20" fill="#112b2b" font-weight="700">Stored records</text><text x="112" y="122.5" text-anchor="middle" font-size="17" fill="#112b2b" font-weight="500">Files or Pinecone</text>
+<rect x="0" y="187" width="224" height="89" fill="#f1f5f5" rx="9"/><text x="112" y="227.5" text-anchor="middle" font-size="20" fill="#112b2b" font-weight="700">Query log</text><text x="112" y="252.5" text-anchor="middle" font-size="17" fill="#112b2b" font-weight="500">Application events</text>
+<path d="M224 101H253V166H287" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip4)"/>
+<path d="M224 231H253V166" stroke="#06755f" stroke-width="2.5" fill="none" />
+<rect x="290" y="116" width="190" height="100" fill="#e4f7f1" rx="9"/><text x="385" y="162" text-anchor="middle" font-size="20" fill="#112b2b" font-weight="700">Validate</text><text x="385" y="187" text-anchor="middle" font-size="17" fill="#112b2b" font-weight="500">Fields and vectors</text>
+<path d="M480 166H518" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip4)"/>
+<rect x="521" y="116" width="194" height="100" fill="#06755f" rx="9"/><text x="618" y="162" text-anchor="middle" font-size="20" fill="white" font-weight="700">Run six checks</text><text x="618" y="187" text-anchor="middle" font-size="17" fill="white" font-weight="500">Rank accounts</text>
+<path d="M715 166H751V77" stroke="#06755f" stroke-width="2.5" fill="none" />
+<path d="M751 77H785" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip4)"/>
+<path d="M751 166H785" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip4)"/>
+<rect x="788" y="41" width="252" height="72" fill="#f1f5f5" rx="9"/><text x="914" y="73" text-anchor="middle" font-size="20" fill="#112b2b" font-weight="700">findings.jsonl</text><text x="914" y="98" text-anchor="middle" font-size="17" fill="#112b2b" font-weight="500">Evidence for each alert</text>
+<rect x="788" y="130" width="252" height="72" fill="#f1f5f5" rx="9"/><text x="914" y="162" text-anchor="middle" font-size="20" fill="#112b2b" font-weight="700">scorecard.json</text><text x="914" y="187" text-anchor="middle" font-size="17" fill="#112b2b" font-weight="500">Metrics and ranked accounts</text>
+<path d="M1040 77H1070V256H1042" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip4)"/>
+<path d="M914 202V218" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip4)"/>
+<rect x="788" y="221" width="252" height="72" fill="#e4f7f1" rx="9"/><text x="914" y="253" text-anchor="middle" font-size="20" fill="#112b2b" font-weight="700">report.txt</text><text x="914" y="278" text-anchor="middle" font-size="17" fill="#112b2b" font-weight="500">Owner summary</text>
+</svg><p class="small">Review files locally, scan an existing index or confirm a new upload. The report draws on both JSON outputs.</p><p class="call">We tested our own files. We’ll run the evaluator’s files during the walkthrough.</p></div>
+    <footer class="foot-note"><a href="../../README.md">Setup and input formats</a></footer>
+    <template>Choose New audit. Select the evaluator’s records and log, check the date window and confirm the column mapping. If a cloud upload is required, review the proposed namespaces before confirming. Export all three files and trace one finding back to its evidence. Parquet requires the optional dependencies.</template>
+  </section>
+
+  <section class="slide" aria-label="Slide 5">
+    <span class="slide-num">05 / 10</span>
+    <div class="kicker">Metrics catalog</div>
+    <h2>Five checks across three assessment areas</h2>
+    <div class="content"><table class="metrics"><thead><tr><th>Area</th><th>Check</th><th>What triggers a finding?</th><th>Sample result</th></tr></thead><tbody>
+<tr><td rowspan="2">Data quality</td><td>Zero vector</td><td>All coordinates are zero at float32 precision.</td><td>2 of 60 (3.33%)</td></tr>
+<tr><td>Duplicate vector</td><td>A nonzero vector exactly matches an earlier one.</td><td>2 of 58 (3.45%)</td></tr>
+<tr><td>Governance</td><td>Expired record</td><td>The expiry date precedes the review date.</td><td>2 of 60 (3.33%)</td></tr>
+<tr><td rowspan="2">Usage and behavior</td><td>No reads</td><td>A populated collection has no observed reads.</td><td>archive, 0 reads</td></tr>
+<tr><td>Activity shift</td><td>An account’s daily score reaches its threshold.</td><td>1 of 10 (10%)</td></tr>
+</tbody></table>
+<p class="small">The first three rows cover local help records. The last row counts scored account-days in billing. A missing denominator gives N/A.</p></div>
+    <footer class="foot-note"><a href="../CATALOG.md">Metric definitions and thresholds</a></footer>
+    <template>The duplicate check excludes zero vectors and counts copies after the first. Expiry needs usable metadata. An empty global log leaves read coverage unknown. A successful search with zero matches still counts as a read. Show the rows in the scorecard.</template>
+  </section>
+
+  <section class="slide visual" aria-label="Slide 6">
+    <span class="slide-num">06 / 10</span>
+    <div class="kicker">Behavioral analysis</div>
+    <h2>How PineScope scores unusual activity</h2>
+    <div class="content"><p class="lead">We score the user a trusted app identifies. If no user is available, we score the caller.</p><svg class="exhibit" viewBox="0 0 1080 274" role="img" aria-labelledby="fig6" xmlns="http://www.w3.org/2000/svg">
+<title id="fig6">Compare users with their history, peers and collections. The highest of daily, trend and persistence scores determines whether the account reaches its alert threshold.</title>
+<defs><marker id="tip6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#06755f"/></marker></defs>
+<rect x="0" y="91" width="212" height="92" fill="#f1f5f5" rx="9"/><text x="106" y="133" text-anchor="middle" font-size="20" fill="#112b2b" font-weight="700">Earlier logs</text><text x="106" y="158" text-anchor="middle" font-size="17" fill="#112b2b" font-weight="500">Typical activity</text>
+<path d="M212 137H246" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip6)"/>
+<rect x="249" y="91" width="230" height="92" fill="#e4f7f1" rx="9"/><text x="364" y="133" text-anchor="middle" font-size="20" fill="#112b2b" font-weight="700">Compare today</text><text x="364" y="158" text-anchor="middle" font-size="17" fill="#112b2b" font-weight="500">User, peers, collection</text>
+<path d="M479 137H518V46M518 137V228" stroke="#06755f" stroke-width="2.5" fill="none" />
+<path d="M518 46H549" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip6)"/>
+<rect x="552" y="14" width="235" height="64" fill="#f1f5f5" rx="9"/>
+<text x="669" y="52" text-anchor="middle" font-size="19" fill="#112b2b" font-weight="650">Daily spike</text>
+<path d="M787 46H819" stroke="#06755f" stroke-width="2.5" fill="none" />
+<path d="M518 137H549" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip6)"/>
+<rect x="552" y="105" width="235" height="64" fill="#f1f5f5" rx="9"/>
+<text x="669" y="143" text-anchor="middle" font-size="19" fill="#112b2b" font-weight="650">Rising trend</text>
+<path d="M787 137H819" stroke="#06755f" stroke-width="2.5" fill="none" />
+<path d="M518 228H549" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip6)"/>
+<rect x="552" y="196" width="235" height="64" fill="#f1f5f5" rx="9"/>
+<text x="669" y="234" text-anchor="middle" font-size="19" fill="#112b2b" font-weight="650">Sustained increase</text>
+<path d="M787 228H819" stroke="#06755f" stroke-width="2.5" fill="none" />
+<path d="M819 46V228" stroke="#06755f" stroke-width="2.5" fill="none" />
+<path d="M819 137H852" stroke="#06755f" stroke-width="2.5" fill="none" marker-end="url(#tip6)"/>
+<rect x="855" y="91" width="225" height="92" fill="#06755f" rx="9"/><text x="967.5" y="133" text-anchor="middle" font-size="20" fill="white" font-weight="700">Highest score</text><text x="967.5" y="158" text-anchor="middle" font-size="17" fill="white" font-weight="500">Compare with threshold</text>
+</svg><p class="call">We check volume, hours, collections, operations and results returned. Each alert explains what changed.</p></div>
+    <footer class="foot-note"><a href="../CATALOG.md#behavioral-scoring">Scoring method</a></footer>
+    <template>By default, roughly the first 70% of active dates establish a fixed baseline. The median estimates a typical value and the median absolute deviation estimates its usual spread. The threshold can be 6, 7 or 8. A sustained increase requires 14 historical active days and three elevated days. In our test, a service normally made 16 requests per day. After 28, 29 and 28, it scored 6.5 on day three.</template>
+  </section>
+
+  <section class="slide visual" aria-label="Slide 7">
+    <span class="slide-num">07 / 10</span>
+    <div class="kicker">Testing and limitations</div>
+    <h2>What the detector caught and missed</h2>
+    <div class="content"><p class="lead">We tested 2,000 suspicious account-days across 80 synthetic workloads.</p><svg class="exhibit" viewBox="0 0 1080 252" role="img" aria-labelledby="fig7" xmlns="http://www.w3.org/2000/svg">
+<title id="fig7">Adaptive precision 74.52% and recall 48.55%. Persistent precision 76.98% and recall 55.50%. Both produced 332 false alerts.</title>
+<defs><marker id="tip7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#06755f"/></marker></defs>
+<rect x="176" y="5" width="17" height="17" fill="#5146ae" rx="3"/>
+<text x="202" y="20" text-anchor="start" font-size="18" fill="#112b2b" font-weight="600">Adaptive</text>
+<rect x="322" y="5" width="17" height="17" fill="#06755f" rx="3"/>
+<text x="348" y="20" text-anchor="start" font-size="18" fill="#112b2b" font-weight="600">Persistent</text>
+<path d="M176 44V217" stroke="#dbe5e4" stroke-width="1.5" fill="none" />
+<text x="176" y="243" text-anchor="middle" font-size="15" fill="#496364" font-weight="500">0%</text>
+<path d="M276 44V217" stroke="#dbe5e4" stroke-width="1.5" fill="none" />
+<text x="276" y="243" text-anchor="middle" font-size="15" fill="#496364" font-weight="500">25%</text>
+<path d="M376 44V217" stroke="#dbe5e4" stroke-width="1.5" fill="none" />
+<text x="376" y="243" text-anchor="middle" font-size="15" fill="#496364" font-weight="500">50%</text>
+<path d="M476 44V217" stroke="#dbe5e4" stroke-width="1.5" fill="none" />
+<text x="476" y="243" text-anchor="middle" font-size="15" fill="#496364" font-weight="500">75%</text>
+<path d="M576 44V217" stroke="#dbe5e4" stroke-width="1.5" fill="none" />
+<text x="576" y="243" text-anchor="middle" font-size="15" fill="#496364" font-weight="500">100%</text>
+<text x="10" y="89" text-anchor="start" font-size="20" fill="#112b2b" font-weight="650">Precision</text>
+<rect x="176" y="51" width="298.08" height="29" fill="#5146ae" rx="3"/>
+<text x="479.08" y="72" text-anchor="start" font-size="17" fill="#112b2b" font-weight="650">74.52%</text>
+<rect x="176" y="86" width="307.92" height="29" fill="#06755f" rx="3"/>
+<text x="488.92" y="107" text-anchor="start" font-size="17" fill="#112b2b" font-weight="650">76.98%</text>
+<text x="10" y="180" text-anchor="start" font-size="20" fill="#112b2b" font-weight="650">Recall</text>
+<rect x="176" y="142" width="194.2" height="29" fill="#5146ae" rx="3"/>
+<text x="375.2" y="163" text-anchor="start" font-size="17" fill="#112b2b" font-weight="650">48.55%</text>
+<rect x="176" y="177" width="222" height="29" fill="#06755f" rx="3"/>
+<text x="403" y="198" text-anchor="start" font-size="17" fill="#112b2b" font-weight="650">55.50%</text>
+<path d="M635 0V246" stroke="#dbe5e4" stroke-width="1.5" fill="none" />
+<text x="674" y="22" text-anchor="start" font-size="21" fill="#112b2b" font-weight="700">Persistent detector</text>
+<text x="766" y="83" text-anchor="end" font-size="30" fill="#06755f" font-weight="720">1,110</text>
+<text x="785" y="81" text-anchor="start" font-size="18" fill="#496364" font-weight="500">suspicious days caught</text>
+<text x="766" y="148" text-anchor="end" font-size="30" fill="#112b2b" font-weight="720">890</text>
+<text x="785" y="146" text-anchor="start" font-size="18" fill="#496364" font-weight="500">suspicious days missed</text>
+<text x="766" y="213" text-anchor="end" font-size="30" fill="#112b2b" font-weight="720">332</text>
+<text x="785" y="211" text-anchor="start" font-size="18" fill="#496364" font-weight="500">false alerts in both modes</text>
+</svg><p class="call">The three-day check caught 139 more suspicious account-days, up from 971 to 1,110.</p><p class="small">On Amazon Redset logs, we flagged 109 of 862 account-days. Without confirmed attack labels, real attack accuracy remains unknown.</p></div>
+    <footer class="foot-note"><a href="../results/persistence/report.md">Persistence study</a> and <a href="../results/persistence/comparison.csv">underlying counts</a></footer>
+    <template>Keep the experiments separate. The 100-record sample contained 10 planted findings across all six checks. We caught all 10 with zero false alarms. We also ran 56 Python tests and three graph tests successfully. The larger behavioral study is harder. Recall measures the share of suspicious days caught. Precision measures the share of alerts that were correct. A three-day rule can miss the first two days. Redset contains SQL query metadata from 20 Redshift instances, analyzed offline.</template>
+  </section>
+
+  <section class="slide visual" aria-label="Slide 8">
+    <span class="slide-num">08 / 10</span>
+    <div class="kicker">Controlled investigation</div>
+    <h2>Why did a 40-record search trigger an alert?</h2>
+    <div class="content"><p class="lead">Four users sent the same vector to Pinecone. Three searches triggered review.</p><svg class="exhibit" viewBox="0 0 1080 294" role="img" aria-labelledby="fig8" xmlns="http://www.w3.org/2000/svg">
+<title id="fig8">Four users shared catalog-demo and searched help. Control returned 5 matches, wide 50, limited 5 and volume 40. The volume path is highlighted.</title>
+<defs><marker id="tip8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#06755f"/></marker></defs>
+<text x="77" y="21" text-anchor="middle" font-size="18" fill="#496364" font-weight="650">User</text>
+<text x="335" y="21" text-anchor="middle" font-size="18" fill="#496364" font-weight="650">Service account</text>
+<text x="681" y="21" text-anchor="middle" font-size="18" fill="#496364" font-weight="650">Search and review</text>
+<text x="1001" y="21" text-anchor="middle" font-size="18" fill="#496364" font-weight="650">Collection</text>
+<path d="M158 68C209 68 204 165 243 165M427 165C460 165 465 68 505 68M855 68C887 68 889 165 927 165" stroke="#a4b9b6" stroke-width="2" fill="none" />
+<rect x="0" y="43" width="158" height="50" fill="#f1f5f5" rx="9"/>
+<text x="79" y="74" text-anchor="middle" font-size="19" fill="#112b2b" font-weight="650">control</text>
+<rect x="505" y="43" width="350" height="50" fill="#f1f5f5" rx="9"/>
+<text x="525" y="74" text-anchor="start" font-size="17" fill="#112b2b" font-weight="700">5 hits</text>
+<text x="604" y="74" text-anchor="start" font-size="17" fill="#112b2b" font-weight="550">No warning</text>
+<path d="M158 133C209 133 204 165 243 165M427 165C460 165 465 133 505 133M855 133C887 133 889 165 927 165" stroke="#a4b9b6" stroke-width="2" fill="none" />
+<rect x="0" y="108" width="158" height="50" fill="#f1f5f5" rx="9"/>
+<text x="79" y="139" text-anchor="middle" font-size="19" fill="#112b2b" font-weight="650">wide</text>
+<rect x="505" y="108" width="350" height="50" fill="#f1f5f5" rx="9"/>
+<text x="525" y="139" text-anchor="start" font-size="17" fill="#112b2b" font-weight="700">50 hits</text>
+<text x="604" y="139" text-anchor="start" font-size="17" fill="#112b2b" font-weight="550">Broad, unfiltered search</text>
+<path d="M158 198C209 198 204 165 243 165M427 165C460 165 465 198 505 198M855 198C887 198 889 165 927 165" stroke="#a4b9b6" stroke-width="2" fill="none" />
+<rect x="0" y="173" width="158" height="50" fill="#f1f5f5" rx="9"/>
+<text x="79" y="204" text-anchor="middle" font-size="19" fill="#112b2b" font-weight="650">limited</text>
+<rect x="505" y="173" width="350" height="50" fill="#f1f5f5" rx="9"/>
+<text x="525" y="204" text-anchor="start" font-size="17" fill="#112b2b" font-weight="700">5 hits</text>
+<text x="604" y="204" text-anchor="start" font-size="17" fill="#112b2b" font-weight="550">Outside the app’s allowlist</text>
+<path d="M158 263C209 263 204 165 243 165M427 165C460 165 465 263 505 263M855 263C887 263 889 165 927 165" stroke="#06755f" stroke-width="4" fill="none" />
+<rect x="0" y="238" width="158" height="50" fill="#06755f" rx="9"/>
+<text x="79" y="269" text-anchor="middle" font-size="19" fill="white" font-weight="650">volume</text>
+<rect x="505" y="238" width="350" height="50" fill="#e4f7f1" rx="9"/>
+<text x="525" y="269" text-anchor="start" font-size="17" fill="#112b2b" font-weight="700">40 hits</text>
+<text x="604" y="269" text-anchor="start" font-size="17" fill="#06755f" font-weight="550">20 times the usual volume</text>
+<rect x="243" y="124" width="184" height="82" fill="#112b2b" rx="9"/><text x="335" y="161" text-anchor="middle" font-size="20" fill="white" font-weight="700">catalog-demo</text><text x="335" y="186" text-anchor="middle" font-size="17" fill="white" font-weight="500">4 searches</text>
+<rect x="927" y="124" width="151" height="82" fill="#112b2b" rx="9"/><text x="1002.5" y="161" text-anchor="middle" font-size="20" fill="white" font-weight="700">help</text><text x="1002.5" y="186" text-anchor="middle" font-size="17" fill="white" font-weight="500">Namespace</text>
+</svg><p class="call">This user typically retrieves 2 records per request. The score of 6.549 exceeded the threshold of 6.</p></div>
+    <footer class="foot-note"><a href="../results/live-monitor/report.md">Four live searches with fictional user histories</a></footer>
+    <template>In Live monitor, compare control and limited. The same result count produced different decisions because the policy differed. Open View graph and select volume. Trace the user through catalog-demo to help. The user retrieved 20 times the usual number of records per request. Ask whether an approved export explains it. Only searches routed through the gateway appear live. The graph groups repeated searches by day.</template>
+  </section>
+
+  <section class="slide visual" aria-label="Slide 9">
+    <span class="slide-num">09 / 10</span>
+    <div class="kicker">Cost and portability</div>
+    <h2>What would change at a larger scale?</h2>
+    <div class="content"><svg class="exhibit" viewBox="0 0 1080 220" role="img" aria-labelledby="fig9" xmlns="http://www.w3.org/2000/svg">
+<title id="fig9">Log scale. We measured 13 read units for 98 records and estimate 5,500 for 50,000 records and 5.5 million for 50 million.</title>
+<defs><marker id="tip9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#06755f"/></marker></defs>
+<text x="0" y="21" text-anchor="start" font-size="21" fill="#112b2b" font-weight="700">Pinecone scan cost in read units (RU)</text>
+<text x="1076" y="21" text-anchor="end" font-size="16" fill="#496364" font-weight="500">Log scale</text>
+<path d="M245 42V185" stroke="#d5e4e0" stroke-width="1.5" fill="none" />
+<text x="245" y="209" text-anchor="middle" font-size="16" fill="#496364" font-weight="500">1</text>
+<path d="M343 42V185" stroke="#d5e4e0" stroke-width="1.5" fill="none" />
+<text x="343" y="209" text-anchor="middle" font-size="16" fill="#496364" font-weight="500">10</text>
+<path d="M441 42V185" stroke="#d5e4e0" stroke-width="1.5" fill="none" />
+<text x="441" y="209" text-anchor="middle" font-size="16" fill="#496364" font-weight="500">100</text>
+<path d="M539 42V185" stroke="#d5e4e0" stroke-width="1.5" fill="none" />
+<text x="539" y="209" text-anchor="middle" font-size="16" fill="#496364" font-weight="500">1k</text>
+<path d="M637 42V185" stroke="#d5e4e0" stroke-width="1.5" fill="none" />
+<text x="637" y="209" text-anchor="middle" font-size="16" fill="#496364" font-weight="500">10k</text>
+<path d="M735 42V185" stroke="#d5e4e0" stroke-width="1.5" fill="none" />
+<text x="735" y="209" text-anchor="middle" font-size="16" fill="#496364" font-weight="500">100k</text>
+<path d="M833 42V185" stroke="#d5e4e0" stroke-width="1.5" fill="none" />
+<text x="833" y="209" text-anchor="middle" font-size="16" fill="#496364" font-weight="500">1M</text>
+<path d="M931 42V185" stroke="#d5e4e0" stroke-width="1.5" fill="none" />
+<text x="931" y="209" text-anchor="middle" font-size="16" fill="#496364" font-weight="500">10M</text>
+<text x="0" y="70" text-anchor="start" font-size="19" fill="#112b2b" font-weight="600">98 records</text>
+<path d="M245 64H354.16644852607" stroke="#06755f" stroke-width="4" fill="none" />
+<circle cx="354.16644852607" cy="64" r="8" fill="#06755f"/>
+<text x="371.16644852607" y="70" text-anchor="start" font-size="18" fill="#06755f" font-weight="700">13 RU</text>
+<text x="0" y="119" text-anchor="start" font-size="19" fill="#112b2b" font-weight="600">50,000 records</text>
+<path d="M245 113H611.5555435704359" stroke="#5146ae" stroke-width="4" fill="none" />
+<circle cx="611.5555435704359" cy="113" r="8" fill="#5146ae"/>
+<text x="628.5555435704359" y="119" text-anchor="start" font-size="18" fill="#5146ae" font-weight="700">5,500 RU</text>
+<text x="0" y="168" text-anchor="start" font-size="19" fill="#112b2b" font-weight="600">50 million records</text>
+<path d="M245 162H905.5555435704359" stroke="#5146ae" stroke-width="4" fill="none" />
+<circle cx="905.5555435704359" cy="162" r="8" fill="#5146ae"/>
+<text x="922.5555435704359" y="168" text-anchor="start" font-size="18" fill="#5146ae" font-weight="700">5.5 million RU</text>
+</svg><p class="small">We measured the 98-record scan. Both estimates assume full batches of 100 IDs. Each tick represents a tenfold increase.</p><div class="split"><div><h3>At 50 million records</h3><p>We would process exports in smaller partitions. Local analysis uses no Pinecone read units.</p></div><div><h3>Beyond Pinecone</h3><p>We propose adapters for pgvector, Qdrant, Milvus and Weaviate. Each needs equivalent vectors, metadata and activity logs.</p></div></div></div>
+    <footer class="foot-note"><a href="../CATALOG.md#cost-model">Read unit estimates</a> and <a href="../submission/Database-portability-roadmap.pdf">database roadmap</a></footer>
+    <template>The observed scan cost 3 units for listing and 10 for fetching. For a full 100-record batch, listing costs one unit and fetching costs ten. Local analysis uses no Pinecone reads. An adapter must inventory collections, scan pages, obtain events and report database-specific usage separately. We have not tested 50 million records.</template>
+  </section>
+
+  <section class="slide" aria-label="Slide 10">
+    <span class="slide-num">10 / 10</span>
+    <div class="kicker">Team decisions</div>
+    <h2>What the owner should verify before acting</h2>
+    <div class="content"><p class="lead">An approved export can look unusual. PineScope explains the alert and leaves the access decision to the owner.</p>
+<div class="rows">
+<div><h3>Scope</h3><p>The live monitor sees only searches through our local gateway. We deferred near-duplicate detection until we have labeled examples for each embedding model.</p></div>
+<div><h3>AI review</h3><p>AI helped with research, code and tests. We corrected a fetch-cost calculation and adjusted the detector after it flagged six daily requests against a usual four.</p></div>
+<div><h3>Contributions</h3><p>Faizan collected the data, researched and set up Pinecone, and proposed the graph. Pulkit built and tested the tool. Both prepared the demo and spent about eight hours each.</p></div></div></div>
+    <footer class="foot-note"><a href="../submission/Decision-log.pdf">Decision log and AI use</a></footer>
+    <template>Use the owner’s next question to open the walkthrough. Which finding would you investigate first, and what evidence would you check? The earlier cost estimate confused response bytes with fetch units. We also added a safeguard for small counts and retested on 16 unseen workloads. For setup, follow the README. The offline sample runs with python demo.py. The dashboard requires the web dependencies. The optional external demo also needs registration, a namespace and a read-only Pinecone key.</template>
+  </section>
+</main>
+<dialog id="notes" aria-labelledby="noteTitle">
+  <h3 id="noteTitle">Speaker notes</h3>
+  <p id="cue"></p>
+  <form method="dialog"><button class="ctrl">Close</button></form>
+</dialog>
+<div class="controls">
+  <div id="counter">Slide 1 of 10</div>
+  <div class="progress"><i id="prog" style="width:10%"></i></div>
+  <div class="btns">
+    <button class="ctrl" id="notesBtn" title="Speaker notes (N)">Notes</button>
+    <button class="ctrl" type="button" id="prevBtn">← Prev</button>
+    <button class="ctrl" type="button" id="nextBtn">Next →</button>
+    <button class="ctrl" type="button" id="fsBtn">Fullscreen</button>
+  </div>
+</div>
+
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+let idx = 0;
+const notes = document.getElementById('notes');
+function openNotes() {
+  document.getElementById('cue').textContent = slides[idx].querySelector('template').content.textContent;
+  notes.showModal();
+}
+document.getElementById('notesBtn').onclick = openNotes;
+function show(n) {
+  idx = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+  document.getElementById('counter').textContent = `Slide ${idx + 1} of ${slides.length}`;
+  document.getElementById('prog').style.width = `${((idx + 1) / slides.length) * 100}%`;
+  document.getElementById('prevBtn').disabled = idx === 0;
+  document.getElementById('nextBtn').disabled = idx === slides.length - 1;
+}
+document.getElementById('prevBtn').onclick = () => show(idx - 1);
+document.getElementById('nextBtn').onclick = () => show(idx + 1);
+document.getElementById('fsBtn').onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+};
+document.addEventListener('keydown', e => {
+  if (notes.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === 'n') {openNotes();return;}
+  if (e.key === ' ' && e.target.closest('button')) return;
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(idx + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(idx - 1); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(slides.length - 1);
+});
+show(0);
+</script>
+</body>
+</html>

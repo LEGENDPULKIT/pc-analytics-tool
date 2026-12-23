@@ -1,0 +1,837 @@
+{
+  "as_of": "2026-03-10",
+  "log_range": [
+    "2026-03-01",
+    "2026-03-10"
+  ],
+  "missing_return_counts": 0,
+  "collections": {
+    "archive": {
+      "records": 10,
+      "events": 0,
+      "metrics": {
+        "zero_vector": {
+          "value": 0.0,
+          "count": 0,
+          "denominator": 10,
+          "unit": "% records"
+        },
+        "duplicate_vector": {
+          "value": 0.0,
+          "count": 0,
+          "denominator": 10,
+          "unit": "% records"
+        },
+        "public_email": {
+          "value": 0.0,
+          "count": 0,
+          "denominator": 10,
+          "unit": "% records"
+        },
+        "expired": {
+          "value": 0.0,
+          "count": 0,
+          "denominator": 10,
+          "unit": "% records"
+        },
+        "activity_shift": {
+          "value": null,
+          "count": 0,
+          "denominator": 0,
+          "unit": "% scored actor-days touching collection"
+        },
+        "no_reads": {
+          "value": 0,
+          "unit": "read events",
+          "count": 0,
+          "denominator": 0
+        }
+      }
+    },
+    "billing": {
+      "records": 30,
+      "events": 72,
+      "metrics": {
+        "zero_vector": {
+          "value": 0.0,
+          "count": 0,
+          "denominator": 30,
+          "unit": "% records"
+        },
+        "duplicate_vector": {
+          "value": 0.0,
+          "count": 0,
+          "denominator": 30,
+          "unit": "% records"
+        },
+        "public_email": {
+          "value": 0.0,
+          "count": 0,
+          "denominator": 30,
+          "unit": "% records"
+        },
+        "expired": {
+          "value": 0.0,
+          "count": 0,
+          "denominator": 30,
+          "unit": "% records"
+        },
+        "activity_shift": {
+          "value": 10.0,
+          "count": 1,
+          "denominator": 10,
+          "unit": "% scored actor-days touching collection"
+        },
+        "no_reads": {
+          "value": 72,
+          "unit": "read events",
+          "count": 72,
+          "denominator": 72
+        }
+      }
+    },
+    "help": {
+      "records": 60,
+      "events": 58,
+      "metrics": {
+        "zero_vector": {
+          "value": 3.333,
+          "count": 2,
+          "denominator": 60,
+          "unit": "% records"
+        },
+        "duplicate_vector": {
+          "value": 3.448,
+          "count": 2,
+          "denominator": 58,
+          "unit": "% records"
+        },
+        "public_email": {
+          "value": 3.333,
+          "count": 2,
+          "denominator": 60,
+          "unit": "% records"
+        },
+        "expired": {
+          "value": 3.333,
+          "count": 2,
+          "denominator": 60,
+          "unit": "% records"
+        },
+        "activity_shift": {
+          "value": 0.0,
+          "count": 0,
+          "denominator": 8,
+          "unit": "% scored actor-days touching collection"
+        },
+        "no_reads": {
+          "value": 58,
+          "unit": "read events",
+          "count": 58,
+          "denominator": 58
+        }
+      }
+    }
+  },
+  "actor_risk": [
+    {
+      "actor": "user:sam",
+      "risk": 15.1,
+      "day": "2026-03-09",
+      "reasons": [
+        "self strongest returned 1.2e+03 vs median 10 (+9.00)",
+        "self unseen hours [2] (+2)",
+        "self unseen collections ['billing'] (+3)",
+        "self operation mix shifted 100% (+2)",
+        "peer strongest returned 1.2e+03 vs median 10 (+9.00)",
+        "peer unseen hours [2] (+2)",
+        "peer operation mix shifted 100% (+2)",
+        "collection billing strongest per_request 100 vs median 5 (+8.64)",
+        "collection billing unseen hours [2] (+2)",
+        "collection billing operation mix shifted 100% (+2)"
+      ],
+      "peer_count": 5,
+      "principals": [
+        "search-api"
+      ],
+      "days": [
+        {
+          "day": "2026-03-08",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "help"
+          ]
+        },
+        {
+          "day": "2026-03-09",
+          "score": 15.1,
+          "daily_score": 15.1,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 16,
+            "peer": 13,
+            "collection": 12.644
+          },
+          "reasons": [
+            "self strongest returned 1.2e+03 vs median 10 (+9.00)",
+            "self unseen hours [2] (+2)",
+            "self unseen collections ['billing'] (+3)",
+            "self operation mix shifted 100% (+2)",
+            "peer strongest returned 1.2e+03 vs median 10 (+9.00)",
+            "peer unseen hours [2] (+2)",
+            "peer operation mix shifted 100% (+2)",
+            "collection billing strongest per_request 100 vs median 5 (+8.64)",
+            "collection billing unseen hours [2] (+2)",
+            "collection billing operation mix shifted 100% (+2)"
+          ],
+          "flagged": true,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ],
+          "explanation": "User sam made 12 requests through search-api on 2026-03-09 (UTC) for billing. The number of records returned reached 1,200, 120 times the usual level. The daily median for this account was 10. Activity at 02:00\u201302:59 (UTC) fell outside the hours previously seen for this account. Previous activity for this account did not include billing. The fetch operation accounted for 100% of requests, up from 0% in the history for this account. The average number of records per request in collection billing reached 100, 20 times the usual level. The daily median for collection billing was 5. The risk score was 15.1 points against an alert threshold of 6. Check whether the account had approval to access billing."
+        },
+        {
+          "day": "2026-03-10",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "help"
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "user:ana",
+      "risk": 0.0,
+      "day": "2026-03-08",
+      "reasons": [],
+      "peer_count": 5,
+      "principals": [
+        "search-api"
+      ],
+      "days": [
+        {
+          "day": "2026-03-08",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ]
+        },
+        {
+          "day": "2026-03-09",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ]
+        },
+        {
+          "day": "2026-03-10",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "user:jay",
+      "risk": 0.0,
+      "day": "2026-03-08",
+      "reasons": [],
+      "peer_count": 5,
+      "principals": [
+        "search-api"
+      ],
+      "days": [
+        {
+          "day": "2026-03-08",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ]
+        },
+        {
+          "day": "2026-03-09",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ]
+        },
+        {
+          "day": "2026-03-10",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "user:kim",
+      "risk": 0.0,
+      "day": "2026-03-08",
+      "reasons": [],
+      "peer_count": 5,
+      "principals": [
+        "search-api"
+      ],
+      "days": [
+        {
+          "day": "2026-03-08",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ]
+        },
+        {
+          "day": "2026-03-09",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ]
+        },
+        {
+          "day": "2026-03-10",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "billing"
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "user:lee",
+      "risk": 0.0,
+      "day": "2026-03-08",
+      "reasons": [],
+      "peer_count": 5,
+      "principals": [
+        "search-api"
+      ],
+      "days": [
+        {
+          "day": "2026-03-08",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "help"
+          ]
+        },
+        {
+          "day": "2026-03-09",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "help"
+          ]
+        },
+        {
+          "day": "2026-03-10",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "help"
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "user:lin",
+      "risk": 0.0,
+      "day": "2026-03-08",
+      "reasons": [],
+      "peer_count": 5,
+      "principals": [
+        "search-api"
+      ],
+      "days": [
+        {
+          "day": "2026-03-08",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "help"
+          ]
+        },
+        {
+          "day": "2026-03-09",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "help"
+          ]
+        },
+        {
+          "day": "2026-03-10",
+          "score": 0.0,
+          "daily_score": 0.0,
+          "trend_score": 0,
+          "persistence_score": 0,
+          "detector": "persistent",
+          "parts": {
+            "self": 0,
+            "peer": 0,
+            "collection": 0
+          },
+          "reasons": [],
+          "flagged": false,
+          "threshold": 6,
+          "collections": [
+            "help"
+          ]
+        }
+      ]
+    }
+  ],
+  "baselines": {
+    "detector": "persistent",
+    "eval_from": "2026-03-08",
+    "history_events": 84,
+    "evaluated_events": 46,
+    "actors": {
+      "user:sam": {
+        "volume": {
+          "median": 2,
+          "mad": 0,
+          "days": 7
+        },
+        "returned": {
+          "median": 10,
+          "mad": 0,
+          "days": 7
+        },
+        "per_request": {
+          "median": 5.0,
+          "mad": 0.0,
+          "days": 7
+        },
+        "hours": [
+          9,
+          10
+        ],
+        "collections": [
+          "help"
+        ],
+        "operations": {
+          "query": 14
+        },
+        "active_days": 7
+      },
+      "user:lin": {
+        "volume": {
+          "median": 2,
+          "mad": 0,
+          "days": 7
+        },
+        "returned": {
+          "median": 10,
+          "mad": 0,
+          "days": 7
+        },
+        "per_request": {
+          "median": 5.0,
+          "mad": 0.0,
+          "days": 7
+        },
+        "hours": [
+          9,
+          10
+        ],
+        "collections": [
+          "help"
+        ],
+        "operations": {
+          "query": 14
+        },
+        "active_days": 7
+      },
+      "user:lee": {
+        "volume": {
+          "median": 2,
+          "mad": 0,
+          "days": 7
+        },
+        "returned": {
+          "median": 10,
+          "mad": 0,
+          "days": 7
+        },
+        "per_request": {
+          "median": 5.0,
+          "mad": 0.0,
+          "days": 7
+        },
+        "hours": [
+          9,
+          10
+        ],
+        "collections": [
+          "help"
+        ],
+        "operations": {
+          "query": 14
+        },
+        "active_days": 7
+      },
+      "user:ana": {
+        "volume": {
+          "median": 2,
+          "mad": 0,
+          "days": 7
+        },
+        "returned": {
+          "median": 10,
+          "mad": 0,
+          "days": 7
+        },
+        "per_request": {
+          "median": 5.0,
+          "mad": 0.0,
+          "days": 7
+        },
+        "hours": [
+          9,
+          10
+        ],
+        "collections": [
+          "billing"
+        ],
+        "operations": {
+          "query": 14
+        },
+        "active_days": 7
+      },
+      "user:jay": {
+        "volume": {
+          "median": 2,
+          "mad": 0,
+          "days": 7
+        },
+        "returned": {
+          "median": 10,
+          "mad": 0,
+          "days": 7
+        },
+        "per_request": {
+          "median": 5.0,
+          "mad": 0.0,
+          "days": 7
+        },
+        "hours": [
+          9,
+          10
+        ],
+        "collections": [
+          "billing"
+        ],
+        "operations": {
+          "query": 14
+        },
+        "active_days": 7
+      },
+      "user:kim": {
+        "volume": {
+          "median": 2,
+          "mad": 0,
+          "days": 7
+        },
+        "returned": {
+          "median": 10,
+          "mad": 0,
+          "days": 7
+        },
+        "per_request": {
+          "median": 5.0,
+          "mad": 0.0,
+          "days": 7
+        },
+        "hours": [
+          9,
+          10
+        ],
+        "collections": [
+          "billing"
+        ],
+        "operations": {
+          "query": 14
+        },
+        "active_days": 7
+      }
+    },
+    "collections": {
+      "help": {
+        "volume": {
+          "median": 6,
+          "mad": 0,
+          "days": 7
+        },
+        "returned": {
+          "median": 30,
+          "mad": 0,
+          "days": 7
+        },
+        "per_request": {
+          "median": 5.0,
+          "mad": 0.0,
+          "days": 7
+        },
+        "hours": [
+          9,
+          10
+        ],
+        "collections": [
+          "help"
+        ],
+        "operations": {
+          "query": 42
+        },
+        "active_days": 7
+      },
+      "billing": {
+        "volume": {
+          "median": 6,
+          "mad": 0,
+          "days": 7
+        },
+        "returned": {
+          "median": 30,
+          "mad": 0,
+          "days": 7
+        },
+        "per_request": {
+          "median": 5.0,
+          "mad": 0.0,
+          "days": 7
+        },
+        "hours": [
+          9,
+          10
+        ],
+        "collections": [
+          "billing"
+        ],
+        "operations": {
+          "query": 42
+        },
+        "active_days": 7
+      }
+    }
+  },
+  "source": {
+    "mode": "local",
+    "read_units": 0,
+    "input_dimensions": {
+      "4": 100
+    },
+    "vector_coverage": {
+      "vectors": 100,
+      "records": 100
+    },
+    "auto_mapping": {
+      "records": {
+        "id": "id",
+        "values": "values",
+        "collection": "collection"
+      },
+      "events": {
+        "timestamp": "timestamp",
+        "actor": "actor",
+        "operation": "operation",
+        "collection": "collection",
+        "records_returned": "records_returned",
+        "actor_type": "actor_type",
+        "end_user": "end_user"
+      }
+    }
+  },
+  "utc_offset": 0
+}
