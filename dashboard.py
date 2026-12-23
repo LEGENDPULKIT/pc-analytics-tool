@@ -13,7 +13,7 @@ from starlette.datastructures import UploadFile
 import audit
 import demo
 from pc_analytics import live_gateway
-from pc_analytics.query_dashboard import run_query
+from pc_analytics.query_dashboard import run_query, run_query_batch
 from pc_analytics.loader import connection
 from pc_analytics.behavior import DEFAULT_DETECTOR, DETECTORS
 
@@ -145,14 +145,37 @@ def sample():
     return execute({})
 
 
+@app.get("/api/query/namespaces")
+def query_namespaces():
+    settings_path = ROOT / "local_settings.json"
+    namespaces = []
+    if settings_path.is_file():
+        import json
+
+        try:
+            settings = json.loads(settings_path.read_text(encoding="utf-8-sig"))
+            prefix = str(settings.get("prefix", "")).strip()
+            if prefix:
+                namespaces.extend(
+                    [f"{prefix}-help", f"{prefix}-billing", f"{prefix}-archive"]
+                )
+        except (OSError, ValueError):
+            pass
+    namespaces.append("__default__")
+    return {"namespaces": namespaces}
+
+
 @app.post("/api/audit")
 @app.post("/api/query")
+@app.post("/api/query/batch")
 @app.post("/api/live/connect")
 async def new_audit(request: Request):
     try:
-        async with request.form(max_files=3, max_fields=20) as form:
+        async with request.form(max_files=4, max_fields=20) as form:
             if request.url.path == "/api/live/connect":
                 return await run_in_threadpool(live_gateway.connect, form, save)
+            if request.url.path == "/api/query/batch":
+                return await run_in_threadpool(run_query_batch, form, save)
             if request.url.path == "/api/query":
                 return await run_in_threadpool(run_query, form, save)
             return await run_in_threadpool(execute, form)

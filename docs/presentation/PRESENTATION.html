@@ -284,18 +284,17 @@ dialog button.ctrl{background:var(--dark);margin-top:22px}
   <section class="slide" aria-label="Slide 5">
     <span class="slide-num">05 / 10</span>
     <div class="kicker">Metrics catalog</div>
-    <h2>Six checks across three assessment areas</h2>
+    <h2>Five checks across three assessment areas</h2>
     <div class="content"><table class="metrics"><thead><tr><th>Area</th><th>Check</th><th>What triggers a finding?</th><th>Sample result</th></tr></thead><tbody>
 <tr><td rowspan="2">Data quality</td><td>Zero vector</td><td>All coordinates are zero at float32 precision.</td><td>2 of 60 (3.33%)</td></tr>
 <tr><td>Duplicate vector</td><td>A nonzero vector exactly matches an earlier one.</td><td>2 of 58 (3.45%)</td></tr>
-<tr><td rowspan="2">Governance</td><td>Public email</td><td>Public metadata contains an email pattern.</td><td>2 of 60 (3.33%)</td></tr>
-<tr><td>Expired record</td><td>The expiry date precedes the review date.</td><td>2 of 60 (3.33%)</td></tr>
+<tr><td>Governance</td><td>Expired record</td><td>The expiry date precedes the review date.</td><td>2 of 60 (3.33%)</td></tr>
 <tr><td rowspan="2">Usage and behavior</td><td>No reads</td><td>A populated collection has no observed reads.</td><td>archive, 0 reads</td></tr>
 <tr><td>Activity shift</td><td>An account’s daily score reaches its threshold.</td><td>1 of 10 (10%)</td></tr>
 </tbody></table>
-<p class="small">The first four rows cover local help records. The last row counts scored account-days in billing. A missing denominator gives N/A.</p></div>
+<p class="small">The first three rows cover local help records. The last row counts scored account-days in billing. A missing denominator gives N/A.</p></div>
     <footer class="foot-note"><a href="../CATALOG.md">Metric definitions and thresholds</a></footer>
-    <template>The duplicate check excludes zero vectors and counts copies after the first. Visibility and expiry need usable metadata. An empty global log leaves read coverage unknown. A successful search with zero matches still counts as a read. Show the six rows in the scorecard.</template>
+    <template>The duplicate check excludes zero vectors and counts copies after the first. Expiry needs usable metadata. An empty global log leaves read coverage unknown. A successful search with zero matches still counts as a read. Show the rows in the scorecard.</template>
   </section>
 
   <section class="slide visual" aria-label="Slide 6">

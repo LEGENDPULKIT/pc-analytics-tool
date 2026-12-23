@@ -20,7 +20,7 @@ const icon=name=>`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24
 document.querySelectorAll('i[data-i]').forEach(i=>i.innerHTML=icon(i.dataset.i))
 const levels=['high','medium','low'], colors=['#ed7667','#f2b74d','#809bd5']
 const sources={external:'Gateway snapshot',queries:'Query session',sample:'Sample data',scan:'Read-only scan',load:'Pinecone upload',local:'Local files'}
-const checks={activity_shift:'Unusual account activity',zero_vector:'Zero vector',duplicate_vector:'Duplicate vector',expired:'Expired record',public_email:'Public email address',no_reads:'No reads observed'}
+const checks={activity_shift:'Unusual account activity',zero_vector:'Zero vector',duplicate_vector:'Duplicate vector',expired:'Expired record',no_reads:'No reads observed'}
 const pages=['Overview','Live monitor','Query analyzer','Relationships','Findings','Collections','Actors','Query log','Report']
 let data,s,events,findings,actors,page,urls=[]
 const pill=l=>`<span class="pill ${l}">${title(l)}</span>`
@@ -62,7 +62,7 @@ function go(name,filter='',day=''){
  else if(name==='Relationships')body=relationshipPanel()
  else if(name==='Report')body=`<br>${card('<pre>'+esc(data.files['report.txt'])+'</pre>')}`
  else if(name==='Collections'){
-  body='<br>'+card(table('Collection|Records|Requests|Zero vectors|Duplicates|Expired|Public emails',Object.entries(s.collections).map(([c,v])=>row([esc(c),fmt(v.records),fmt(v.events),...['zero_vector','duplicate_vector','expired','public_email'].map(m=>fmt(v.metrics[m]?.count))]))))
+  body='<br>'+card(table('Collection|Records|Requests|Zero vectors|Duplicates|Expired',Object.entries(s.collections).map(([c,v])=>row([esc(c),fmt(v.records),fmt(v.events),...['zero_vector','duplicate_vector','expired'].map(m=>fmt(v.metrics[m]?.count))]))))
  }else{
   body=`<div class="tools"><input id="search" type="search" placeholder="Search ${name.toLowerCase()}" aria-label="Search entries">${name==='Findings'?'<select id="level" aria-label="Severity"><option value="">All severities</option>'+levels.map(l=>`<option value="${l}">${title(l)}</option>`).join('')+'</select>':''}${name==='Query log'?'<input type="date" id="day" aria-label="Log date">':''}<button id="clear">Clear filters</button></div><div class="card" id="results"></div>`
  }
@@ -167,7 +167,7 @@ function displayAudit(result){
  data=result
  s=JSON.parse(data.files['scorecard.json'])
  events=data.events
- findings=data.files['findings.jsonl'].split('\n').filter(Boolean).map((line,original)=>({...JSON.parse(line),original}))
+ findings=data.files['findings.jsonl'].split('\n').filter(Boolean).map((line,original)=>({...JSON.parse(line),original})).filter(f=>f.check!=='public_email')
  findings.sort((a,b)=>levels.indexOf(a.severity)-levels.indexOf(b.severity)).forEach((f,idx)=>f.idx=idx)
  actors=s.actor_risk.map((a,idx)=>({...a,idx}))
 }
