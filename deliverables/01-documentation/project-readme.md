@@ -74,8 +74,8 @@ flowchart TD
 Python 3.11+ is enough for the CLI, sample demo, and tests. Run these commands from the project folder.
 
 ```sh
-git clone https://github.com/LEGENDPULKIT/pc-analytics-tool.git
-cd pc-analytics-tool
+git clone https://github.com/Faizz-code9/PineScope.git
+cd PineScope
 python demo.py
 python -m unittest discover -v
 python dashboard.py
